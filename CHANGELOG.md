@@ -52,3 +52,10 @@
 - Modular `PaymentProvider` + `PaystackProvider`, server-side verification (`GET /payments/verify/{reference}`), HMAC-SHA512 webhook handler (`POST /webhooks/paystack`), credit packs, and `/dashboard/billing` UI.
 - RBAC-protected Admin Portal API (`app/api/v1/admin.py`) and `/admin` UI with metrics, AI model switching, plan updates, credit adjustments with mandatory reasons, and immutable `AuditLog` entries.
 - Verified `pytest` (20/20 passed), `ruff check`, `tsc --noEmit`, and `next build` (all 26 routes).
+
+## [1.0.0-stage12-15] - 2026-12-06
+### Added
+- Security headers middleware and sliding-window rate limiter (`app/core/rate_limit.py`, `app/main.py`).
+- GitHub Actions CI workflow (`.github/workflows/ci.yml`) and PostgreSQL backup script (`infra/scripts/backup_db.sh`).
+- Stage 12–13 security, production guard, rate-limit, and credit concurrency tests (`tests/test_stage12_13_security_e2e.py`).
+- Completed Stage 15 Launch Readiness Audit in `PROJECT_STATUS.md` (24/24 `pytest` passing, `ruff` clean, `tsc` + `next build` passing across 26 routes).
