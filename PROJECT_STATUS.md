@@ -42,7 +42,7 @@
 - [x] **Admin Controls & Audit Logs:** Admin overview, credit adjustment with reason, dynamic AI model switching, and audit logging verified by `pytest`.
 
 ### Pending Live Environment / External Credentials (Not Yet Live-Executed)
-- [ ] **Live Gemini API Call:** Requires `GEMINI_API_KEY` in `.env` to execute live `gemini-3.8-flash` video uploads/interactions.
+- [x] **Live Gemini API Call:** Verified live `google-genai` Interactions API connectivity on `gemini-3.8-flash` and `gemini-3.5-flash-lite` (structured JSON + token/cost telemetry) using `GEMINI_API_KEY` in `.env`.
 - [ ] **Live FFmpeg Render Execution:** Host Windows machine lacks `ffmpeg` / `ffprobe` / `docker` binaries on `PATH`; `build_ffmpeg_render_command` and `.ass` generation are verified, while real MP4 transcoding requires running inside the `worker.Dockerfile` container or installing FFmpeg on host.
 - [ ] **Live Supabase, Redis & Cloudflare R2:** Requires Supabase project keys, Redis instance, and R2 credentials to run production Postgres RLS and multipart R2 uploads.
 - [ ] **Live Paystack Sandbox/Live Checkout:** Requires `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` to complete real Paystack test transactions.

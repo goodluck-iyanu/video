@@ -24,6 +24,19 @@ MODEL_COST_PER_1M = {
 }
 
 
+def _extract_usage_tokens(usage: Any) -> tuple[int, int, int]:
+    """Extract (input_tokens, output_plus_thought_tokens, cached_tokens) from google-genai Usage."""
+    if usage is None:
+        return 0, 0, 0
+    in_tok = int(getattr(usage, "total_input_tokens", None) or getattr(usage, "input_tokens", 0) or 0)
+    out_raw = int(getattr(usage, "total_output_tokens", None) or getattr(usage, "output_tokens", 0) or 0)
+    thought_tok = int(getattr(usage, "total_thought_tokens", 0) or 0)
+    cached_tok = int(
+        getattr(usage, "total_cached_tokens", None) or getattr(usage, "cached_tokens", 0) or 0
+    )
+    return in_tok, out_raw + thought_tok, cached_tok
+
+
 def estimate_gemini_cost(model: str, in_tok: int, out_tok: int, cached_tok: int = 0) -> float:
     rates = MODEL_COST_PER_1M.get(model, MODEL_COST_PER_1M["gemini-3.8-flash"])
     uncached = max(0, in_tok - cached_tok)
@@ -129,10 +142,7 @@ class GeminiProvider:
                 },
             )
             parsed = VideoAnalysisResponse.model_validate_json(interaction.output_text)
-            usage = getattr(interaction, "usage", None)
-            in_tok = int(getattr(usage, "input_tokens", 0) or 0)
-            out_tok = int(getattr(usage, "output_tokens", 0) or 0)
-            cached_tok = int(getattr(usage, "cached_tokens", 0) or 0)
+            in_tok, out_tok, cached_tok = _extract_usage_tokens(getattr(interaction, "usage", None))
             metrics = AIUsageMetrics(
                 provider=self.name,
                 model=self.analysis_model,
@@ -185,16 +195,17 @@ class GeminiProvider:
                 },
             )
             parsed = StructuredTranscriptResponse.model_validate_json(interaction.output_text)
-            usage = getattr(interaction, "usage", None)
-            in_tok = int(getattr(usage, "input_tokens", 0) or 0)
-            out_tok = int(getattr(usage, "output_tokens", 0) or 0)
+            in_tok, out_tok, cached_tok = _extract_usage_tokens(getattr(interaction, "usage", None))
             return parsed, AIUsageMetrics(
                 provider=self.name,
                 model=self.transcribe_model,
                 operation="transcription",
                 input_tokens=in_tok,
                 output_tokens=out_tok,
-                estimated_cost_usd=estimate_gemini_cost(self.transcribe_model, in_tok, out_tok),
+                cached_tokens=cached_tok,
+                estimated_cost_usd=estimate_gemini_cost(
+                    self.transcribe_model, in_tok, out_tok, cached_tok
+                ),
             )
         finally:
             try:
@@ -227,14 +238,13 @@ class GeminiProvider:
             },
         )
         parsed = SocialMetadataResponse.model_validate_json(interaction.output_text)
-        usage = getattr(interaction, "usage", None)
-        in_tok = int(getattr(usage, "input_tokens", 0) or 0)
-        out_tok = int(getattr(usage, "output_tokens", 0) or 0)
+        in_tok, out_tok, cached_tok = _extract_usage_tokens(getattr(interaction, "usage", None))
         return parsed, AIUsageMetrics(
             provider=self.name,
             model=self.lite_model,
             operation="social_metadata",
             input_tokens=in_tok,
             output_tokens=out_tok,
-            estimated_cost_usd=estimate_gemini_cost(self.lite_model, in_tok, out_tok),
+            cached_tokens=cached_tok,
+            estimated_cost_usd=estimate_gemini_cost(self.lite_model, in_tok, out_tok, cached_tok),
         )
