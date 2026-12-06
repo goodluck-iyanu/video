@@ -98,6 +98,7 @@ async def ensure_seed_data(db: AsyncSession) -> None:
                 key="ai_models",
                 value_jsonb={
                     "primary_provider": "gemini",
+                    "gemini_billing_tier": settings.gemini_billing_tier,
                     "gemini_analysis_model": settings.gemini_analysis_model,
                     "gemini_lite_model": settings.gemini_lite_model,
                     "gemini_transcribe_model": settings.gemini_transcribe_model,

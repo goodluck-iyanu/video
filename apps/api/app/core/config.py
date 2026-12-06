@@ -31,10 +31,11 @@ class Settings(BaseSettings):
 
     # Configurable AI models (never hardcoded in business logic)
     gemini_api_key: str = ""
+    gemini_billing_tier: str = "free"  # "free" | "paid"
     gemini_analysis_model: str = "gemini-3.8-flash"
     gemini_lite_model: str = "gemini-3.5-flash-lite"
     gemini_transcribe_model: str = "gemini-3.5-transcribe"
-    gemini_escalation_model: str = "gemini-4-carbon"
+    gemini_escalation_model: str = "gemini-3.8-flash"
 
     openai_api_key: str = ""
     openai_transcribe_model: str = "gpt-4o-transcribe"

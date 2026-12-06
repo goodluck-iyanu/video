@@ -84,7 +84,9 @@ def test_gemini_provider_interactions_and_files_cleanup(tmp_path: Path):
         usage=SimpleNamespace(input_tokens=12000, output_tokens=500, cached_tokens=0),
     )
 
-    provider = GeminiProvider(api_key="test-key", analysis_model="gemini-3.8-flash")
+    provider = GeminiProvider(
+        api_key="test-key", billing_tier="free", analysis_model="gemini-3.8-flash"
+    )
     provider._client = mock_client
 
     resp, metrics = provider.analyze_video_chunk(
@@ -102,9 +104,45 @@ def test_gemini_provider_interactions_and_files_cleanup(tmp_path: Path):
     assert len(resp.clips) == 1
     assert resp.clips[0].title == "Clear Business Lesson"
     assert metrics.model == "gemini-3.8-flash"
-    assert metrics.estimated_cost_usd == estimate_gemini_cost("gemini-3.8-flash", 12000, 500, 0)
+    assert metrics.estimated_cost_usd == 0.0
+    assert estimate_gemini_cost("gemini-3.8-flash", 12000, 500, 0, billing_tier="paid") > 0
     # Files API cleanup MUST run
     mock_client.files.delete.assert_called_once_with(name="files/abc123")
+
+
+def test_gemini_free_tier_rate_limit_fallback_to_flash_lite():
+    mock_client = MagicMock()
+    mock_payload = VideoAnalysisResponse(summary="Fallback ok", clips=[]).model_dump_json()
+    mock_client.interactions.create.side_effect = [
+        RuntimeError("429 RESOURCE_EXHAUSTED: Free tier daily quota exceeded"),
+        SimpleNamespace(
+            output_text=mock_payload,
+            usage=SimpleNamespace(total_input_tokens=50, total_output_tokens=10, total_thought_tokens=5),
+        ),
+    ]
+
+    provider = GeminiProvider(
+        api_key="test-key",
+        billing_tier="free",
+        analysis_model="gemini-3.8-flash",
+        lite_model="gemini-3.5-flash-lite",
+    )
+    provider._client = mock_client
+
+    resp, metrics = provider.analyze_video_chunk(
+        video_path=None,
+        transcript_excerpt="Test transcript",
+        filename="clip.mp4",
+        chunk_start_sec=0.0,
+        chunk_end_sec=30.0,
+        target_duration_preset="30s",
+        editing_style="clean_professional",
+        target_platform="tiktok",
+    )
+    assert resp.summary == "Fallback ok"
+    assert metrics.model == "gemini-3.5-flash-lite"
+    assert metrics.output_tokens == 15
+    assert metrics.estimated_cost_usd == 0.0
 
 
 async def test_configurable_ai_registry(db_session):

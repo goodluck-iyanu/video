@@ -12,10 +12,11 @@ Providers can be switched via database-backed platform settings (`admin_settings
 ## 2. Primary Engine: Google Gemini (`google-genai >= 2.30.1`)
 
 ### Model Configuration (Configurable, Not Hardcoded)
+- `GEMINI_BILLING_TIER`: **`free`** (default during development; tracks \$0.00 AI spend and enables automatic Free Tier `429` fallback to `gemini-3.5-flash-lite`. Switch to `paid` before commercial launch for higher RPM/RPD and Google zero-training/data privacy terms).
 - `GEMINI_ANALYSIS_MODEL`: **`gemini-3.8-flash`** (Default; 1M input context, 64K output, native video/audio, structured JSON, context caching; replaces deprecated `gemini-3.7-flash`).
-- `GEMINI_LITE_MODEL`: **`gemini-3.5-flash-lite`** (Fast, low-cost copywriting, titles, hashtags, categorization).
+- `GEMINI_LITE_MODEL`: **`gemini-3.5-flash-lite`** (Fast, low-cost / higher-RPD Free Tier model for copywriting, titles, hashtags, and `429` fallback).
 - `GEMINI_TRANSCRIBE_MODEL`: **`gemini-3.5-transcribe`** (Optional cloud speech-to-text).
-- `GEMINI_ESCALATION_MODEL`: **`gemini-4-carbon`** (Paid-tier deep reasoning fallback; replaces `gemini-4-argon` deprecating Dec 15, 2026).
+- `GEMINI_ESCALATION_MODEL`: **`gemini-3.8-flash`** on Free Tier (`gemini-4-carbon` is paid-tier only).
 
 ### Official SDK Usage Pattern
 Uses the **Interactions API** (`client.interactions.create`) + **Files API** (`client.files.upload`):

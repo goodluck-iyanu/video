@@ -37,7 +37,11 @@ def _extract_usage_tokens(usage: Any) -> tuple[int, int, int]:
     return in_tok, out_raw + thought_tok, cached_tok
 
 
-def estimate_gemini_cost(model: str, in_tok: int, out_tok: int, cached_tok: int = 0) -> float:
+def estimate_gemini_cost(
+    model: str, in_tok: int, out_tok: int, cached_tok: int = 0, *, billing_tier: str = "free"
+) -> float:
+    if billing_tier == "free":
+        return 0.0
     rates = MODEL_COST_PER_1M.get(model, MODEL_COST_PER_1M["gemini-3.8-flash"])
     uncached = max(0, in_tok - cached_tok)
     usd = (
@@ -48,6 +52,11 @@ def estimate_gemini_cost(model: str, in_tok: int, out_tok: int, cached_tok: int 
     return round(usd, 6)
 
 
+def _is_rate_limit_or_tier_error(exc: Exception) -> bool:
+    msg = str(exc).upper()
+    return any(code in msg for code in ("429", "RESOURCE_EXHAUSTED", "QUOTA", "RATE_LIMIT"))
+
+
 class GeminiProvider:
     name = "gemini"
 
@@ -55,12 +64,14 @@ class GeminiProvider:
         self,
         *,
         api_key: str | None = None,
+        billing_tier: str | None = None,
         analysis_model: str | None = None,
         lite_model: str | None = None,
         transcribe_model: str | None = None,
     ) -> None:
         settings = get_settings()
         self.api_key = api_key or settings.gemini_api_key
+        self.billing_tier = (billing_tier or settings.gemini_billing_tier).lower()
         self.analysis_model = analysis_model or settings.gemini_analysis_model
         self.lite_model = lite_model or settings.gemini_lite_model
         self.transcribe_model = transcribe_model or settings.gemini_transcribe_model
@@ -131,27 +142,46 @@ class GeminiProvider:
 
             content_parts.append({"type": "text", "text": prompt_text})
 
-            interaction = self.client.interactions.create(
-                model=self.analysis_model,
-                input=content_parts,
-                store=False,
-                response_format={
-                    "type": "text",
-                    "mime_type": "application/json",
-                    "schema": VideoAnalysisResponse.model_json_schema(),
-                },
-            )
+            active_model = self.analysis_model
+            try:
+                interaction = self.client.interactions.create(
+                    model=active_model,
+                    input=content_parts,
+                    store=False,
+                    response_format={
+                        "type": "text",
+                        "mime_type": "application/json",
+                        "schema": VideoAnalysisResponse.model_json_schema(),
+                    },
+                )
+            except Exception as exc:
+                # On Free Tier (20 RPD cap on 3.8 Flash), fall back cleanly to 3.5 Flash-Lite (500 RPD)
+                if active_model != self.lite_model and _is_rate_limit_or_tier_error(exc):
+                    active_model = self.lite_model
+                    interaction = self.client.interactions.create(
+                        model=active_model,
+                        input=content_parts,
+                        store=False,
+                        response_format={
+                            "type": "text",
+                            "mime_type": "application/json",
+                            "schema": VideoAnalysisResponse.model_json_schema(),
+                        },
+                    )
+                else:
+                    raise
+
             parsed = VideoAnalysisResponse.model_validate_json(interaction.output_text)
             in_tok, out_tok, cached_tok = _extract_usage_tokens(getattr(interaction, "usage", None))
             metrics = AIUsageMetrics(
                 provider=self.name,
-                model=self.analysis_model,
+                model=active_model,
                 operation="video_analysis",
                 input_tokens=in_tok,
                 output_tokens=out_tok,
                 cached_tokens=cached_tok,
                 estimated_cost_usd=estimate_gemini_cost(
-                    self.analysis_model, in_tok, out_tok, cached_tok
+                    active_model, in_tok, out_tok, cached_tok, billing_tier=self.billing_tier
                 ),
             )
             return parsed, metrics
@@ -204,7 +234,11 @@ class GeminiProvider:
                 output_tokens=out_tok,
                 cached_tokens=cached_tok,
                 estimated_cost_usd=estimate_gemini_cost(
-                    self.transcribe_model, in_tok, out_tok, cached_tok
+                    self.transcribe_model,
+                    in_tok,
+                    out_tok,
+                    cached_tok,
+                    billing_tier=self.billing_tier,
                 ),
             )
         finally:
@@ -246,5 +280,7 @@ class GeminiProvider:
             input_tokens=in_tok,
             output_tokens=out_tok,
             cached_tokens=cached_tok,
-            estimated_cost_usd=estimate_gemini_cost(self.lite_model, in_tok, out_tok, cached_tok),
+            estimated_cost_usd=estimate_gemini_cost(
+                self.lite_model, in_tok, out_tok, cached_tok, billing_tier=self.billing_tier
+            ),
         )

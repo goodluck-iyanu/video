@@ -13,6 +13,7 @@ async def get_ai_model_config(db: AsyncSession) -> dict:
     settings = get_settings()
     defaults = {
         "primary_provider": "gemini",
+        "gemini_billing_tier": settings.gemini_billing_tier,
         "gemini_analysis_model": settings.gemini_analysis_model,
         "gemini_lite_model": settings.gemini_lite_model,
         "gemini_transcribe_model": settings.gemini_transcribe_model,
@@ -30,6 +31,7 @@ async def get_ai_model_config(db: AsyncSession) -> dict:
 
 def build_gemini_provider(cfg: dict) -> GeminiProvider:
     return GeminiProvider(
+        billing_tier=cfg.get("gemini_billing_tier"),
         analysis_model=cfg.get("gemini_analysis_model"),
         lite_model=cfg.get("gemini_lite_model"),
         transcribe_model=cfg.get("gemini_transcribe_model"),
