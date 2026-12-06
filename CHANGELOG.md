@@ -18,3 +18,10 @@
 - Backend auth sync + dev JWT issuer, `/me` profile/credits/plan summary, Project CRUD (search, folder filter, duplicate, soft delete, tenant isolation), notifications, support tickets, and copyright reporting.
 - Frontend public marketing & legal pages (`/`, `/features`, `/how-it-works`, `/pricing`, `/use-cases`, `/about`, `/contact`, `/help`, `/legal/*`, `/login`, `/register`) and authenticated dashboard (`/dashboard`, `/dashboard/projects`, `/dashboard/clips`, `/dashboard/brand-kits`, `/dashboard/billing`, `/dashboard/settings`, `/dashboard/help`).
 - Verified `pytest` (5/5 passed), `ruff check`, `tsc --noEmit`, and `next build` (24 routes).
+
+## [0.4.0-stage4] - 2026-12-06
+### Added
+- Object storage service (`StorageService`) supporting Cloudflare R2 presigned URLs + local disk fallback for offline/dev testing.
+- Media validation (extension, size, ISO-BMFF/EBML magic bytes), SSRF-hardened URL classifier (`classify_import_url`), `ffprobe` wrapper, and extensible cloud/social `PROVIDER_REGISTRY` with Fernet-encrypted OAuth token persistence.
+- Frontend `VideoImporter` component with drag-and-drop, progress bar, cancel/retry, rights attestation, and URL import.
+- Verified `pytest` (8/8 passed), `ruff check`, `tsc --noEmit`, and `next build`.

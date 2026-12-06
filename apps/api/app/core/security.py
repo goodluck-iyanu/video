@@ -102,15 +102,34 @@ def verify_paystack_signature(raw_body: bytes, signature: str | None, secret: st
     return hmac.compare_digest(expected, signature.strip().lower())
 
 
-def validate_public_https_url(raw_url: str) -> str:
+def validate_public_https_url(raw_url: str, resolve_dns: bool = True) -> str:
     """Prevent SSRF by ensuring HTTPS scheme and blocking private/link-local IPs."""
     parsed = urlparse(raw_url.strip())
     if parsed.scheme != "https" or not parsed.hostname:
         raise ValueError("Only public HTTPS URLs are permitted")
 
-    host = parsed.hostname.lower()
-    if host in {"localhost", "metadata.google.internal"}:
+    host = parsed.hostname.lower().strip("[]")
+    if host in {"localhost", "metadata.google.internal"} or host.endswith((".local", ".internal")):
         raise ValueError("Local/internal hostnames are not allowed")
+
+    try:
+        literal_ip = ipaddress.ip_address(host)
+    except ValueError:
+        literal_ip = None
+
+    if literal_ip is not None:
+        if (
+            literal_ip.is_private
+            or literal_ip.is_loopback
+            or literal_ip.is_link_local
+            or literal_ip.is_multicast
+            or literal_ip.is_reserved
+        ):
+            raise ValueError("Private or internal IP destinations are blocked")
+        return raw_url.strip()
+
+    if not resolve_dns:
+        return raw_url.strip()
 
     try:
         infos = socket.getaddrinfo(host, None)

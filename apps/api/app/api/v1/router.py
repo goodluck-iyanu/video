@@ -4,6 +4,8 @@ from fastapi import APIRouter
 
 from app.api.v1.auth import router as auth_router
 from app.api.v1.health import router as health_router
+from app.api.v1.ingestion import router as ingestion_router
+from app.api.v1.integrations import router as integrations_router
 from app.api.v1.me import router as me_router
 from app.api.v1.plans import router as plans_router
 from app.api.v1.projects import router as projects_router
@@ -15,4 +17,6 @@ api_router.include_router(auth_router)
 api_router.include_router(me_router)
 api_router.include_router(plans_router)
 api_router.include_router(projects_router)
+api_router.include_router(ingestion_router)
+api_router.include_router(integrations_router)
 api_router.include_router(support_router)
