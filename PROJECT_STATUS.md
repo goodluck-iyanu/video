@@ -2,7 +2,7 @@
 
 **Owner:** Hoberg Digital Agency
 **Product Type:** Commercial AI Video Editing & Short-Form Content SaaS
-**Current Stage:** Stage 4 — Upload & Media Ingestion (Completed) -> Moving to Stage 5
+**Current Stage:** Stage 5 — Gemini AI Integration (Completed) -> Moving to Stage 6
 **Last Updated:** 2026-12-06
 
 > **Branding Notice:** `ClipForge Dev` (`hoberg-clip-studio`) is a clean temporary development identity. Final product name, domain, logo, and brand assets remain TBD pending stakeholder confirmation.
@@ -17,8 +17,8 @@
 | 2 | Project scaffolding & database | **Completed** | `alembic upgrade/downgrade`, `pytest` (2/2), `ruff`, `tsc`, `next build` passed |
 | 3 | Authentication & user dashboard | **Completed** | `pytest` (5/5), `ruff`, `tsc`, `next build` (24 routes) passed |
 | 4 | Upload & media ingestion | **Completed** | `pytest` (8/8), `ruff`, `tsc`, `next build` passed |
-| 5 | Gemini AI integration | **In Progress** | — |
-| 6 | Transcription & highlight detection | Pending | — |
+| 5 | Gemini AI integration | **Completed** | `pytest` (12/12), `ruff` clean |
+| 6 | Transcription & highlight detection | **In Progress** | — |
 | 7 | FFmpeg editing & rendering | Pending | — |
 | 8 | Preview & manual editing | Pending | — |
 | 9 | Download & storage management | Pending | — |

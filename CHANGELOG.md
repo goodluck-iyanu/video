@@ -25,3 +25,10 @@
 - Media validation (extension, size, ISO-BMFF/EBML magic bytes), SSRF-hardened URL classifier (`classify_import_url`), `ffprobe` wrapper, and extensible cloud/social `PROVIDER_REGISTRY` with Fernet-encrypted OAuth token persistence.
 - Frontend `VideoImporter` component with drag-and-drop, progress bar, cancel/retry, rights attestation, and URL import.
 - Verified `pytest` (8/8 passed), `ruff check`, `tsc --noEmit`, and `next build`.
+
+## [0.5.0-stage5] - 2026-12-06
+### Added
+- Provider-agnostic AI interfaces (`VideoIntelligenceProvider`, `TranscriptionProvider`, `CopywritingProvider`) and dynamic DB-backed model registry (`ai_models`).
+- Official `google-genai` Gemini provider (`GeminiProvider`) using Interactions API + Files API (`start_offset`/`end_offset`, `media_resolution`, guaranteed `files.delete` cleanup) with configurable `gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-3.5-transcribe`, and `gemini-4-carbon`.
+- Optional `OpenAIProvider` (`gpt-4o-transcribe`, GPT metadata), prompt-injection delimiter isolation (`prompt_guard.py`), and Pydantic validation + IoU deduplication (`schemas.py`).
+- Verified `pytest` (12/12 passed) and `ruff check`.
