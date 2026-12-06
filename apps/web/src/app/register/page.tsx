@@ -8,12 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
 import { setStoredSession } from "@/lib/auth";
+import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 
 export default function RegisterPage() {
   const router = useRouter();
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -24,14 +27,33 @@ export default function RegisterPage() {
       return;
     }
     setError(null);
+    setInfoMsg(null);
     setLoading(true);
     try {
-      const res = await apiFetch<{ access_token: string; email: string }>("/auth/dev-token", {
-        method: "POST",
-        body: JSON.stringify({ email, display_name: displayName }),
-      });
-      setStoredSession(res.access_token, res.email);
-      router.push("/dashboard");
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error: sbErr } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { display_name: displayName } },
+        });
+        if (sbErr) throw new Error(sbErr.message);
+        if (data.session) {
+          const token = data.session.access_token;
+          setStoredSession(token, data.user?.email ?? email);
+          await apiFetch("/auth/sync", { method: "POST", token });
+          router.push("/dashboard");
+        } else {
+          setInfoMsg("Check your email inbox to confirm your Supabase account before logging in.");
+        }
+      } else {
+        const res = await apiFetch<{ access_token: string; email: string }>("/auth/dev-token", {
+          method: "POST",
+          body: JSON.stringify({ email, display_name: displayName }),
+        });
+        setStoredSession(res.access_token, res.email);
+        router.push("/dashboard");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
     } finally {
@@ -70,6 +92,20 @@ export default function RegisterPage() {
                 className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm"
               />
             </div>
+            {isSupabaseConfigured && (
+              <div>
+                <label htmlFor="reg-password" className="block text-sm font-medium">Password</label>
+                <input
+                  id="reg-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm"
+                />
+              </div>
+            )}
             <label className="flex items-start gap-2 text-xs text-fg-muted">
               <input
                 type="checkbox"
@@ -84,6 +120,7 @@ export default function RegisterPage() {
               </span>
             </label>
             {error && <p className="text-sm text-danger">{error}</p>}
+            {infoMsg && <p className="text-sm text-success">{infoMsg}</p>}
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Creating workspace..." : "Create Account"}
             </Button>

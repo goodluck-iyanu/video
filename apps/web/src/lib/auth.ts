@@ -1,5 +1,7 @@
 "use client";
 
+import { getSupabaseClient } from "@/lib/supabase";
+
 const TOKEN_KEY = "clipforge_access_token";
 const USER_KEY = "clipforge_user_email";
 
@@ -14,8 +16,13 @@ export function setStoredSession(token: string, email: string): void {
   window.localStorage.setItem(USER_KEY, email);
 }
 
-export function clearStoredSession(): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.removeItem(TOKEN_KEY);
-  window.localStorage.removeItem(USER_KEY);
+export async function clearStoredSession(): Promise<void> {
+  if (typeof window !== "undefined") {
+    window.localStorage.removeItem(TOKEN_KEY);
+    window.localStorage.removeItem(USER_KEY);
+  }
+  const sb = getSupabaseClient();
+  if (sb) {
+    await sb.auth.signOut().catch(() => {});
+  }
 }

@@ -59,3 +59,11 @@
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`) and PostgreSQL backup script (`infra/scripts/backup_db.sh`).
 - Stage 12–13 security, production guard, rate-limit, and credit concurrency tests (`tests/test_stage12_13_security_e2e.py`).
 - Completed Stage 15 Launch Readiness Audit in `PROJECT_STATUS.md` (24/24 `pytest` passing, `ruff` clean, `tsc` + `next build` passing across 26 routes).
+
+## [1.0.1-supabase] - 2026-12-06
+### Added
+- Full Supabase PostgreSQL pooler/SSL normalization (`prepare_async_db_config` + `alembic/env.py`).
+- Supabase Auth JWKS (`ES256`/`RS256`) + `HS256` JWT verification in `security.py`.
+- Complete 30-table RLS coverage in `infra/supabase/0002_rls_and_seed.sql`.
+- Frontend `@supabase/supabase-js` client (`src/lib/supabase.ts`), live `signInWithPassword`/`signUp` + `/auth/sync` flow, and [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
+- Verified `pytest` (26/26 passed), `ruff` clean, `tsc --noEmit`, and `next build` (all 26 routes).

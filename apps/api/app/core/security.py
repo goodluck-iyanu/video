@@ -29,16 +29,35 @@ class AuthContext:
     aal: str = "aal1"
 
 
+_jwks_clients: dict[str, jwt.PyJWKClient] = {}
+
+
+def _get_jwks_client(supabase_url: str) -> jwt.PyJWKClient:
+    base = supabase_url.rstrip("/")
+    if base not in _jwks_clients:
+        _jwks_clients[base] = jwt.PyJWKClient(f"{base}/auth/v1/.well-known/jwks.json")
+    return _jwks_clients[base]
+
+
 def decode_supabase_jwt(token: str) -> dict:
     settings = get_settings()
     try:
-        payload = jwt.decode(
+        header = jwt.get_unverified_header(token)
+        alg = header.get("alg", "HS256")
+        if alg in {"ES256", "RS256"} and settings.supabase_url:
+            signing_key = _get_jwks_client(settings.supabase_url).get_signing_key_from_jwt(token)
+            return jwt.decode(
+                token,
+                signing_key.key,
+                algorithms=[alg],
+                options={"verify_aud": False},
+            )
+        return jwt.decode(
             token,
             settings.supabase_jwt_secret,
             algorithms=["HS256"],
             options={"verify_aud": False},
         )
-        return payload
     except jwt.PyJWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

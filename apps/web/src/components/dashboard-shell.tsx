@@ -47,8 +47,8 @@ export function DashboardShell({
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const handleSignOut = () => {
-    clearStoredSession();
+  const handleSignOut = async () => {
+    await clearStoredSession();
     router.push("/login");
   };
 
