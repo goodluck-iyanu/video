@@ -39,3 +39,10 @@
 - Optional `Silero VAD`, `PySceneDetect`, and `faster-whisper` signal extractors, plus `run_video_analysis_pipeline` with atomic credit reserve/commit/release.
 - Transcript segment retrieval & pre-render user edit API (`PATCH /transcripts/{id}/segments/{seg_id}`) and ranked candidate listing.
 - Verified `pytest` (14/14 passed) and `ruff check`.
+
+## [0.7.0-stage7-9] - 2026-12-06
+### Added
+- 9 creative editing style presets (`styles.py`), MediaPipe/EMA-smoothed speaker reframing (`reframing.py`), Unicode-safe `.ass` word/karaoke subtitle generator (`subtitles.py`), and deterministic FFmpeg render + thumbnail command builder (`rendering.py`).
+- Dramatiq worker actors (`app/workers/tasks.py`) and Studio/Export/BrandKit/Storage API (`app/api/v1/studio.py`) with SSE job events and automatic credit reservation/release.
+- Interactive Studio editing workspace (`/studio/[id]`), Brand Kits manager (`/dashboard/brand-kits`), and Exports/Downloads library (`/dashboard/clips`).
+- Verified `pytest` (18/18 passed), `ruff check`, `tsc --noEmit`, and `next build` (all 25 routes).

@@ -2,7 +2,7 @@
 
 **Owner:** Hoberg Digital Agency
 **Product Type:** Commercial AI Video Editing & Short-Form Content SaaS
-**Current Stage:** Stage 6 — Transcription & Highlight Detection (Completed) -> Moving to Stage 7–9
+**Current Stage:** Stage 7–9 — FFmpeg Rendering, Studio UI & Storage Management (Completed) -> Moving to Stage 10–11
 **Last Updated:** 2026-12-06
 
 > **Branding Notice:** `ClipForge Dev` (`hoberg-clip-studio`) is a clean temporary development identity. Final product name, domain, logo, and brand assets remain TBD pending stakeholder confirmation.
@@ -19,11 +19,11 @@
 | 4 | Upload & media ingestion | **Completed** | `pytest` (8/8), `ruff`, `tsc`, `next build` passed |
 | 5 | Gemini AI integration | **Completed** | `pytest` (12/12), `ruff` clean |
 | 6 | Transcription & highlight detection | **Completed** | `pytest` (14/14), `ruff` clean |
-| 7 | FFmpeg editing & rendering | **In Progress** | — |
-| 8 | Preview & manual editing | Pending | — |
-| 9 | Download & storage management | Pending | — |
-| 10 | Credits & payment integration | Pending | — |
-| 11 | Admin dashboard | Pending | — |
+| 7 | FFmpeg editing & rendering | **Completed** | Reframing, ASS subtitles, FFmpeg builder, `pytest` (18/18), `ruff` clean |
+| 8 | Preview & manual editing | **Completed** | Studio `/studio/[id]` workspace, Undo/Redo, transcript editor, `next build` passed |
+| 9 | Download & storage management | **Completed** | Signed export downloads, storage quota & delete APIs, `/dashboard/clips` |
+| 10 | Credits & payment integration | **In Progress** | — |
+| 11 | Admin dashboard | **In Progress** | — |
 | 12 | Security & compliance | Pending | — |
 | 13 | Testing & optimisation | Pending | — |
 | 14 | Production deployment | Pending | — |
