@@ -2,7 +2,7 @@
 
 **Owner:** Hoberg Digital Agency
 **Product Type:** Commercial AI Video Editing & Short-Form Content SaaS
-**Current Stage:** Stage 7–9 — FFmpeg Rendering, Studio UI & Storage Management (Completed) -> Moving to Stage 10–11
+**Current Stage:** Stage 10–11 — Credits, Paystack & Admin Dashboard (Completed) -> Moving to Stage 12–15
 **Last Updated:** 2026-12-06
 
 > **Branding Notice:** `ClipForge Dev` (`hoberg-clip-studio`) is a clean temporary development identity. Final product name, domain, logo, and brand assets remain TBD pending stakeholder confirmation.
@@ -22,11 +22,11 @@
 | 7 | FFmpeg editing & rendering | **Completed** | Reframing, ASS subtitles, FFmpeg builder, `pytest` (18/18), `ruff` clean |
 | 8 | Preview & manual editing | **Completed** | Studio `/studio/[id]` workspace, Undo/Redo, transcript editor, `next build` passed |
 | 9 | Download & storage management | **Completed** | Signed export downloads, storage quota & delete APIs, `/dashboard/clips` |
-| 10 | Credits & payment integration | **In Progress** | — |
-| 11 | Admin dashboard | **In Progress** | — |
-| 12 | Security & compliance | Pending | — |
-| 13 | Testing & optimisation | Pending | — |
-| 14 | Production deployment | Pending | — |
+| 10 | Credits & payment integration | **Completed** | Paystack init/verify/webhook HMAC + idempotency, `pytest` (20/20), `/dashboard/billing` |
+| 11 | Admin dashboard | **Completed** | RBAC admin overview, user/credit/plan/AI controls, audit logs, `/admin` |
+| 12 | Security & compliance | **In Progress** | — |
+| 13 | Testing & optimisation | **In Progress** | — |
+| 14 | Production deployment | **In Progress** | — |
 | 15 | Launch preparation | Pending | — |
 
 ## Completed Work

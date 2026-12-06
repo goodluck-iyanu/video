@@ -46,3 +46,9 @@
 - Dramatiq worker actors (`app/workers/tasks.py`) and Studio/Export/BrandKit/Storage API (`app/api/v1/studio.py`) with SSE job events and automatic credit reservation/release.
 - Interactive Studio editing workspace (`/studio/[id]`), Brand Kits manager (`/dashboard/brand-kits`), and Exports/Downloads library (`/dashboard/clips`).
 - Verified `pytest` (18/18 passed), `ruff check`, `tsc --noEmit`, and `next build` (all 25 routes).
+
+## [0.8.0-stage10-11] - 2026-12-06
+### Added
+- Modular `PaymentProvider` + `PaystackProvider`, server-side verification (`GET /payments/verify/{reference}`), HMAC-SHA512 webhook handler (`POST /webhooks/paystack`), credit packs, and `/dashboard/billing` UI.
+- RBAC-protected Admin Portal API (`app/api/v1/admin.py`) and `/admin` UI with metrics, AI model switching, plan updates, credit adjustments with mandatory reasons, and immutable `AuditLog` entries.
+- Verified `pytest` (20/20 passed), `ruff check`, `tsc --noEmit`, and `next build` (all 26 routes).
