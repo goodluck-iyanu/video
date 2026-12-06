@@ -5,3 +5,10 @@
 - Completed Stage 1 environment inspection and technical research.
 - Initialized Git repository (`main` and `dev` branches) and `.gitignore`.
 - Created all 14 project management and architectural specification files (`PROJECT_STATUS.md`, `PROJECT_ARCHITECTURE.md`, `TECH_STACK.md`, `DATABASE_SCHEMA.md`, `API_DOCUMENTATION.md`, `AI_INTEGRATION.md`, `VIDEO_PROCESSING.md`, `SECURITY.md`, `DEPLOYMENT.md`, `ENVIRONMENT_VARIABLES.md`, `TESTING.md`, `COST_ESTIMATES.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`).
+
+## [0.2.0-stage2] - 2026-12-06
+### Added
+- Scaffolded monorepo (`apps/api`, `apps/web`, `infra/docker`, `infra/supabase`, `.env.example`, `docker-compose.yml`, `README.md`).
+- Implemented all 30 SQLAlchemy models, Alembic initial migration (`8ade80c2a38e_initial_schema.py`), Supabase RLS SQL (`0002_rls_and_seed.sql`), and pricing/AI model seeding.
+- Implemented FastAPI `/api/v1/health`, `/api/v1/health/ready`, and `/api/v1/plans`, plus Next.js design tokens and UI primitives.
+- Verified Alembic upgrade/downgrade, `pytest` (2 passed), `ruff check`, `tsc --noEmit`, and `next build`.

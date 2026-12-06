@@ -1,0 +1,6 @@
+scenedetect[opencv]>=0.6.4
+mediapipe>=0.10.18
+faster-whisper>=1.1.0
+silero-vad>=5.1.2
+yt-dlp>=2026.8.19
+numpy>=1.26.0
