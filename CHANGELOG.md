@@ -12,3 +12,9 @@
 - Implemented all 30 SQLAlchemy models, Alembic initial migration (`8ade80c2a38e_initial_schema.py`), Supabase RLS SQL (`0002_rls_and_seed.sql`), and pricing/AI model seeding.
 - Implemented FastAPI `/api/v1/health`, `/api/v1/health/ready`, and `/api/v1/plans`, plus Next.js design tokens and UI primitives.
 - Verified Alembic upgrade/downgrade, `pytest` (2 passed), `ruff check`, `tsc --noEmit`, and `next build`.
+
+## [0.3.0-stage3] - 2026-12-06
+### Added
+- Backend auth sync + dev JWT issuer, `/me` profile/credits/plan summary, Project CRUD (search, folder filter, duplicate, soft delete, tenant isolation), notifications, support tickets, and copyright reporting.
+- Frontend public marketing & legal pages (`/`, `/features`, `/how-it-works`, `/pricing`, `/use-cases`, `/about`, `/contact`, `/help`, `/legal/*`, `/login`, `/register`) and authenticated dashboard (`/dashboard`, `/dashboard/projects`, `/dashboard/clips`, `/dashboard/brand-kits`, `/dashboard/billing`, `/dashboard/settings`, `/dashboard/help`).
+- Verified `pytest` (5/5 passed), `ruff check`, `tsc --noEmit`, and `next build` (24 routes).
