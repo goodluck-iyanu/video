@@ -32,3 +32,10 @@
 - Official `google-genai` Gemini provider (`GeminiProvider`) using Interactions API + Files API (`start_offset`/`end_offset`, `media_resolution`, guaranteed `files.delete` cleanup) with configurable `gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-3.5-transcribe`, and `gemini-4-carbon`.
 - Optional `OpenAIProvider` (`gpt-4o-transcribe`, GPT metadata), prompt-injection delimiter isolation (`prompt_guard.py`), and Pydantic validation + IoU deduplication (`schemas.py`).
 - Verified `pytest` (12/12 passed) and `ruff check`.
+
+## [0.6.0-stage6] - 2026-12-06
+### Added
+- Chunked long-video timeline planner (`plan_analysis_chunks` with 60s overlap), duration preset bounds, and transparent upfront credit estimator.
+- Optional `Silero VAD`, `PySceneDetect`, and `faster-whisper` signal extractors, plus `run_video_analysis_pipeline` with atomic credit reserve/commit/release.
+- Transcript segment retrieval & pre-render user edit API (`PATCH /transcripts/{id}/segments/{seg_id}`) and ranked candidate listing.
+- Verified `pytest` (14/14 passed) and `ruff check`.
