@@ -5,7 +5,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
-import { getStoredToken } from "@/lib/auth";
+import { getFreshToken } from "@/lib/auth";
 
 export default function DashboardHelpPage() {
   const [category, setCategory] = useState("clip_quality");
@@ -15,7 +15,7 @@ export default function DashboardHelpPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     await apiFetch("/support/tickets", {
       method: "POST",

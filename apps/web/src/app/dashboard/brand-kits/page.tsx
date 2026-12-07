@@ -6,7 +6,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
-import { getStoredToken } from "@/lib/auth";
+import { getFreshToken } from "@/lib/auth";
 
 interface BrandKit {
   id: string;
@@ -22,7 +22,7 @@ export default function BrandKitsPage() {
   const [accentColor, setAccentColor] = useState("#3B82F6");
 
   const loadKits = useCallback(async () => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     setKits(await apiFetch<BrandKit[]>("/brand-kits", { token }));
   }, []);
@@ -33,7 +33,7 @@ export default function BrandKitsPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     await apiFetch("/brand-kits", {
       method: "POST",
@@ -49,7 +49,7 @@ export default function BrandKitsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     await apiFetch(`/brand-kits/${id}`, { method: "DELETE", token });
     await loadKits();

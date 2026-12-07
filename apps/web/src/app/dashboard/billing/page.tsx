@@ -6,7 +6,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { apiFetch, formatNairaMinor } from "@/lib/api";
-import { getStoredToken } from "@/lib/auth";
+import { getFreshToken } from "@/lib/auth";
 
 interface Plan {
   code: string;
@@ -45,7 +45,7 @@ export default function BillingPage() {
   const [msg, setMsg] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) {
       router.push("/login");
       return;
@@ -66,27 +66,31 @@ export default function BillingPage() {
   }, [router]);
 
   useEffect(() => {
-    const token = getStoredToken();
-    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-    const ref = params?.get("reference");
-    if (token && ref) {
-      apiFetch(`/payments/verify/${encodeURIComponent(ref)}`, { token })
-        .then(() => {
+    let cancelled = false;
+    (async () => {
+      const token = await getFreshToken();
+      const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+      const ref = params?.get("reference");
+      if (token && ref) {
+        await apiFetch(`/payments/verify/${encodeURIComponent(ref)}`, { token });
+        if (!cancelled) {
           setMsg("Payment verified and credits added.");
           window.history.replaceState({}, "", "/dashboard/billing");
-          return loadAll();
-        })
-        .catch((err) => setMsg(err instanceof Error ? err.message : "Payment verification failed"));
-      return;
-    }
-
-    loadAll().catch((err) =>
-      setMsg(err instanceof Error ? err.message : "Failed to load billing details")
-    );
+          await loadAll();
+        }
+        return;
+      }
+      await loadAll();
+    })().catch((err) => {
+      if (!cancelled) setMsg(err instanceof Error ? err.message : "Failed to load billing details");
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadAll]);
 
   const startPaystackCheckout = async (payload: Record<string, string>) => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     setMsg(null);
     try {

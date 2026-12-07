@@ -5,7 +5,7 @@ import { AlertCircle, CheckCircle2, Link2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
-import { getStoredToken } from "@/lib/auth";
+import { getFreshToken } from "@/lib/auth";
 
 const ALLOWED_EXT = [".mp4", ".mov", ".webm", ".mkv", ".m4v"];
 
@@ -43,7 +43,7 @@ export function VideoImporter({
       setErrorMsg("Please confirm you own or have permission to process this video.");
       return;
     }
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
 
     setErrorMsg(null);
@@ -114,7 +114,7 @@ export function VideoImporter({
       setErrorMsg("Please confirm you own or have permission to process this URL.");
       return;
     }
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     setErrorMsg(null);
     setStatusMsg(null);

@@ -5,7 +5,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { apiFetch, formatNairaMinor } from "@/lib/api";
-import { getStoredToken } from "@/lib/auth";
+import { getFreshToken } from "@/lib/auth";
 
 interface AdminOverview {
   total_users: number;
@@ -38,7 +38,7 @@ export default function AdminDashboardPage() {
   const [msg, setMsg] = useState<string | null>(null);
 
   const loadAdmin = useCallback(async () => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) {
       setError("Admin authentication required.");
       return;
@@ -59,7 +59,7 @@ export default function AdminDashboardPage() {
 
   const updateAiModel = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     await apiFetch("/admin/settings/ai", {
       method: "PATCH",
@@ -70,7 +70,7 @@ export default function AdminDashboardPage() {
   };
 
   const grantSupportCredits = async (userId: string) => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     await apiFetch(`/admin/users/${userId}`, {
       method: "PATCH",

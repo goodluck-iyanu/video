@@ -6,7 +6,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
-import { getStoredToken } from "@/lib/auth";
+import { getFreshToken } from "@/lib/auth";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -17,29 +17,36 @@ export default function SettingsPage() {
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
-      router.push("/login");
-      return;
-    }
-    apiFetch<{
-      profile: {
-        display_name: string;
-        timezone: string;
-        preferred_currency: string;
-        marketing_opt_in: boolean;
-      };
-    }>("/me", { token }).then((res) => {
-      setDisplayName(res.profile.display_name);
-      setTimezone(res.profile.timezone);
-      setCurrency(res.profile.preferred_currency);
-      setMarketingOptIn(res.profile.marketing_opt_in);
-    });
+    let cancelled = false;
+    (async () => {
+      const token = await getFreshToken();
+      if (!token) {
+        if (!cancelled) router.push("/login");
+        return;
+      }
+      const res = await apiFetch<{
+        profile: {
+          display_name: string;
+          timezone: string;
+          preferred_currency: string;
+          marketing_opt_in: boolean;
+        };
+      }>("/me", { token });
+      if (!cancelled) {
+        setDisplayName(res.profile.display_name);
+        setTimezone(res.profile.timezone);
+        setCurrency(res.profile.preferred_currency);
+        setMarketingOptIn(res.profile.marketing_opt_in);
+      }
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     await apiFetch("/me", {
       method: "PATCH",

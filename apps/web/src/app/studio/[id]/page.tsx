@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { VideoImporter } from "@/components/video-importer";
 import { apiFetch } from "@/lib/api";
-import { getStoredToken } from "@/lib/auth";
+import { getFreshToken } from "@/lib/auth";
 
 interface ClipEditState {
   title: string;
@@ -98,7 +98,7 @@ export default function StudioWorkspacePage() {
   };
 
   const loadWorkspace = useCallback(async () => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) {
       router.push("/login");
       return;
@@ -129,7 +129,7 @@ export default function StudioWorkspacePage() {
   }, [loadWorkspace]);
 
   const loadVideoAssets = async (vid: string) => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     setVideoId(vid);
     const [candList, trData] = await Promise.all([
@@ -146,7 +146,7 @@ export default function StudioWorkspacePage() {
 
   const runAnalysis = async () => {
     if (!videoId) return;
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     const res = await apiFetch<{ status: string; credits_reserved: number }>(
       `/videos/${videoId}/analyze`,
@@ -165,7 +165,7 @@ export default function StudioWorkspacePage() {
   };
 
   const saveOrCreateClip = async () => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token || !videoId) return;
     if (!activeClipId) {
       const created = await apiFetch<{ id: string }>(`/projects/${projectId}/clips`, {
@@ -206,7 +206,7 @@ export default function StudioWorkspacePage() {
   };
 
   const triggerRender = async () => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token || !activeClipId) return;
     const res = await apiFetch<{ job_id: string; status: string }>(`/clips/${activeClipId}/render`, {
       method: "POST",
@@ -217,7 +217,7 @@ export default function StudioWorkspacePage() {
   };
 
   const handleSegmentBlur = async (segId: string, newText: string) => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token || !transcriptId) return;
     await apiFetch(`/transcripts/${transcriptId}/segments/${segId}`, {
       method: "PATCH",

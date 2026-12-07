@@ -6,7 +6,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
-import { getStoredToken } from "@/lib/auth";
+import { getFreshToken } from "@/lib/auth";
 
 interface ExportItem {
   id: string;
@@ -22,7 +22,7 @@ export default function SavedClipsPage() {
   const [exportsList, setExportsList] = useState<ExportItem[]>([]);
 
   const loadExports = useCallback(async () => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     setExportsList(await apiFetch<ExportItem[]>("/exports", { token }));
   }, []);
@@ -32,7 +32,7 @@ export default function SavedClipsPage() {
   }, [loadExports]);
 
   const handleDownload = async (id: string) => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     const res = await apiFetch<{ download_url: string }>(`/exports/${id}/download`, { token });
     window.open(res.download_url, "_blank", "noopener,noreferrer");
@@ -40,7 +40,7 @@ export default function SavedClipsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     await apiFetch(`/exports/${id}`, { method: "DELETE", token });
     await loadExports();

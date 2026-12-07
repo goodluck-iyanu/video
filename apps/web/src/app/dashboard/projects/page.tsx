@@ -8,7 +8,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
-import { getStoredToken } from "@/lib/auth";
+import { getFreshToken } from "@/lib/auth";
 
 interface Project {
   id: string;
@@ -28,7 +28,7 @@ export default function ProjectsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadProjects = useCallback(async () => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) {
       router.push("/login");
       return;
@@ -44,7 +44,7 @@ export default function ProjectsPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token || !title.trim()) return;
     await apiFetch("/projects", {
       method: "POST",
@@ -56,7 +56,7 @@ export default function ProjectsPage() {
   };
 
   const handleDuplicate = async (id: string) => {
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     await apiFetch(`/projects/${id}/duplicate`, { method: "POST", token });
     await loadProjects();
@@ -64,7 +64,7 @@ export default function ProjectsPage() {
 
   const handleDelete = async (id: string, projTitle: string) => {
     if (!window.confirm(`Delete project "${projTitle}"? This action archives the project.`)) return;
-    const token = getStoredToken();
+    const token = await getFreshToken();
     if (!token) return;
     await apiFetch(`/projects/${id}`, { method: "DELETE", token });
     await loadProjects();

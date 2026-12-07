@@ -7,7 +7,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
-import { getStoredToken } from "@/lib/auth";
+import { getFreshToken } from "@/lib/auth";
 
 interface MeData {
   user: { id: string; email: string; role: string };
@@ -33,20 +33,27 @@ export default function DashboardOverviewPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
-      router.push("/login");
-      return;
-    }
-    Promise.all([
-      apiFetch<MeData>("/me", { token }),
-      apiFetch<Project[]>("/projects", { token }),
-    ])
-      .then(([meRes, projRes]) => {
+    let cancelled = false;
+    (async () => {
+      const token = await getFreshToken();
+      if (!token) {
+        if (!cancelled) router.push("/login");
+        return;
+      }
+      const [meRes, projRes] = await Promise.all([
+        apiFetch<MeData>("/me", { token }),
+        apiFetch<Project[]>("/projects", { token }),
+      ]);
+      if (!cancelled) {
         setMe(meRes);
         setProjects(projRes);
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load dashboard"));
+      }
+    })().catch((err) => {
+      if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load dashboard");
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   return (
