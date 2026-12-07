@@ -14,7 +14,10 @@ export function VideoImporter({
   onImported,
 }: {
   projectId: string;
-  onImported?: (videoId: string, meta?: { source_type?: string; source_url?: string }) => void;
+  onImported?: (
+    videoId: string,
+    meta?: { source_type?: string; source_url?: string; localFile?: File }
+  ) => void;
 }) {
   const [rightsAttested, setRightsAttested] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -95,8 +98,8 @@ export function VideoImporter({
         token,
         body: JSON.stringify({}),
       });
-      setStatusMsg("Upload completed and queued for media inspection.");
-      onImported?.(initRes.video_id);
+      setStatusMsg("Upload completed! Starting AI clipping...");
+      onImported?.(initRes.video_id, { source_type: "upload", localFile: selectedFile });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Upload failed.");
     } finally {

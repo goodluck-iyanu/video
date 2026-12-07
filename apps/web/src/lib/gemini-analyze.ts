@@ -65,9 +65,14 @@ function durationWindowLabel(preset: string): string {
 async function callGeminiInteractions(
   apiKey: string,
   model: string,
-  youtubeUrl: string,
-  promptText: string
+  videoUri: string,
+  promptText: string,
+  mimeType?: string
 ): Promise<{ text: string; inputTokens: number; outputTokens: number }> {
+  const videoPart: Record<string, string> = { type: "video", uri: videoUri };
+  if (mimeType) {
+    videoPart.mime_type = mimeType;
+  }
   const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
     method: "POST",
     headers: {
@@ -78,7 +83,7 @@ async function callGeminiInteractions(
       model,
       input: [
         { type: "text", text: promptText },
-        { type: "video", uri: youtubeUrl },
+        videoPart,
       ],
     }),
   });
@@ -108,8 +113,73 @@ async function callGeminiInteractions(
   return { text, inputTokens, outputTokens };
 }
 
+export async function uploadSignedVideoToGeminiFiles(params: {
+  signedUrl: string;
+  filename: string;
+  mimeType?: string;
+}): Promise<{ fileUri: string; mimeType: string }> {
+  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not configured on the server.");
+  }
+
+  const downloadRes = await fetch(params.signedUrl);
+  if (!downloadRes.ok) {
+    throw new Error(`Unable to read uploaded video from storage (${downloadRes.status}).`);
+  }
+  const contentLen = Number(downloadRes.headers.get("content-length") ?? 0);
+  if (contentLen > 90 * 1024 * 1024) {
+    throw new Error("Uploaded file exceeds the 90MB serverless analysis limit. Use a YouTube link or smaller file for cloud AI analysis.");
+  }
+
+  const buffer = await downloadRes.arrayBuffer();
+  const mimeType = params.mimeType || downloadRes.headers.get("content-type") || "video/mp4";
+
+  const uploadRes = await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files", {
+    method: "POST",
+    headers: {
+      "x-goog-api-key": apiKey,
+      "X-Goog-Upload-Protocol": "raw",
+      "X-Goog-Upload-Command": "upload, finalize",
+      "X-Goog-Upload-File-Name": params.filename.slice(0, 120),
+      "Content-Type": mimeType,
+    },
+    body: buffer,
+  });
+
+  if (!uploadRes.ok) {
+    const errText = await uploadRes.text().catch(() => "");
+    throw new Error(`Gemini Files upload failed (${uploadRes.status}): ${errText}`);
+  }
+
+  const uploaded = (await uploadRes.json()) as {
+    file?: { name?: string; uri?: string; mimeType?: string; state?: string };
+  };
+  let fileInfo = uploaded.file;
+  if (!fileInfo?.name || !fileInfo?.uri) {
+    throw new Error("Gemini Files API did not return a file URI.");
+  }
+
+  for (let i = 0; i < 15 && fileInfo.state === "PROCESSING"; i += 1) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const pollRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileInfo.name}`, {
+      headers: { "x-goog-api-key": apiKey },
+    });
+    if (pollRes.ok) {
+      fileInfo = (await pollRes.json()) as typeof fileInfo;
+    }
+  }
+
+  if (fileInfo.state === "FAILED") {
+    throw new Error("Gemini Files API failed to process the uploaded video.");
+  }
+
+  return { fileUri: fileInfo.uri!, mimeType: fileInfo.mimeType || mimeType };
+}
+
 export async function analyzeYouTubeWithGemini(params: {
   youtubeUrl: string;
+  mimeType?: string;
   targetDurationPreset: string;
   editingStyle: string;
   targetPlatform: string;
@@ -171,7 +241,13 @@ Rules:
     const model = modelsToTry[i];
     try {
       usedModel = model;
-      responsePayload = await callGeminiInteractions(apiKey, model, params.youtubeUrl, promptText);
+      responsePayload = await callGeminiInteractions(
+        apiKey,
+        model,
+        params.youtubeUrl,
+        promptText,
+        params.mimeType
+      );
       break;
     } catch (err) {
       lastError = err;

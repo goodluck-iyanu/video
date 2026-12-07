@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { analyzeYouTubeWithGemini } from "@/lib/gemini-analyze";
+import { analyzeYouTubeWithGemini, uploadSignedVideoToGeminiFiles } from "@/lib/gemini-analyze";
 import { authenticateRequest, errorResponse, getSupabaseAdmin } from "@/lib/server-supabase";
 
 export const maxDuration = 60;
@@ -18,7 +18,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ videoId
     const sb = getSupabaseAdmin();
     const { data: video } = await sb
       .from("videos")
-      .select("id,project_id,source_type,source_url,original_filename")
+      .select("id,project_id,source_type,source_url,original_filename,original_storage_key")
       .eq("id", videoId)
       .eq("owner_id", user.id)
       .maybeSingle();
@@ -43,9 +43,27 @@ export async function POST(req: Request, { params }: { params: Promise<{ videoId
     const analysisId = crypto.randomUUID();
     const defaultModel = process.env.GEMINI_ANALYSIS_MODEL || "gemini-3.8-flash";
 
-    if (video.source_type === "youtube" && video.source_url) {
+    let targetUri = video.source_url;
+    let targetMimeType: string | undefined;
+
+    if (video.source_type === "upload" && video.original_storage_key) {
+      const { data: signed } = await sb.storage
+        .from("videos")
+        .createSignedUrl(video.original_storage_key, 1800);
+      if (signed?.signedUrl) {
+        const uploaded = await uploadSignedVideoToGeminiFiles({
+          signedUrl: signed.signedUrl,
+          filename: video.original_filename || "video.mp4",
+        });
+        targetUri = uploaded.fileUri;
+        targetMimeType = uploaded.mimeType;
+      }
+    }
+
+    if (targetUri && (video.source_type === "youtube" || targetMimeType)) {
       const result = await analyzeYouTubeWithGemini({
-        youtubeUrl: video.source_url,
+        youtubeUrl: targetUri,
+        mimeType: targetMimeType,
         targetDurationPreset: durationPreset,
         editingStyle,
         targetPlatform,

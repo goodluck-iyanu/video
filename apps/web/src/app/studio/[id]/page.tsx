@@ -3,12 +3,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Play, Redo2, Save, Sparkles, Undo2, Video as VideoIcon } from "lucide-react";
+import { ArrowLeft, Download, Play, Redo2, Save, Sparkles, Undo2, Upload, Video as VideoIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { VideoImporter } from "@/components/video-importer";
 import { apiFetch } from "@/lib/api";
 import { getFreshToken } from "@/lib/auth";
+import { renderMp4ClipInBrowser } from "@/lib/browser-ffmpeg";
 import { extractYouTubeVideoId } from "@/lib/youtube";
 
 interface ClipEditState {
@@ -53,12 +54,17 @@ export default function StudioWorkspacePage() {
   const [videoId, setVideoId] = useState<string | null>(null);
   const [sourceType, setSourceType] = useState<string | null>(null);
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
+  const [mediaUrl, setMediaUrl] = useState<string | null>(null);
+  const [localFile, setLocalFile] = useState<File | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [transcriptId, setTranscriptId] = useState<string | null>(null);
   const [segments, setSegments] = useState<Segment[]>([]);
   const [activeClipId, setActiveClipId] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [rendering, setRendering] = useState(false);
+  const [renderProgress, setRenderProgress] = useState<number>(0);
+  const [renderedMp4Url, setRenderedMp4Url] = useState<string | null>(null);
+  const [renderedMp4Size, setRenderedMp4Size] = useState<number | null>(null);
   const [srtContent, setSrtContent] = useState<string | null>(null);
 
   const [editState, setEditState] = useState<ClipEditState>({
@@ -103,19 +109,34 @@ export default function StudioWorkspacePage() {
     setEditState(next);
   };
 
-  const loadVideoAssets = useCallback(async (vid: string, meta?: { source_type?: string; source_url?: string }) => {
+  const loadVideoAssets = useCallback(async (vid: string, meta?: { source_type?: string; source_url?: string; localFile?: File }) => {
     const token = await getFreshToken();
     if (!token) return;
     setVideoId(vid);
     if (meta?.source_type) setSourceType(meta.source_type);
     if (meta?.source_url) setSourceUrl(meta.source_url);
-    const [candList, trData] = await Promise.all([
+    if (meta?.localFile) {
+      setLocalFile(meta.localFile);
+      setMediaUrl(URL.createObjectURL(meta.localFile));
+    }
+    const [candList, trData, mediaInfo] = await Promise.all([
       apiFetch<Candidate[]>(`/videos/${vid}/candidates`, { token }).catch(() => []),
       apiFetch<{ transcript: { id: string } | null; segments: Segment[] }>(
         `/videos/${vid}/transcript`,
         { token }
       ).catch(() => ({ transcript: null, segments: [] })),
+      apiFetch<{ media_url: string | null; source_type: string; source_url: string | null }>(
+        `/videos/${vid}/media`,
+        { token }
+      ).catch(() => null),
     ]);
+    if (mediaInfo) {
+      setSourceType((prev) => prev ?? mediaInfo.source_type);
+      setSourceUrl((prev) => prev ?? mediaInfo.source_url);
+      if (!meta?.localFile && mediaInfo.media_url) {
+        setMediaUrl(mediaInfo.media_url);
+      }
+    }
     setCandidates(candList);
     setTranscriptId(trData.transcript?.id ?? null);
     setSegments(trData.segments);
@@ -218,10 +239,10 @@ export default function StudioWorkspacePage() {
 
   const handleVideoImported = async (
     vid: string,
-    meta?: { source_type?: string; source_url?: string }
+    meta?: { source_type?: string; source_url?: string; localFile?: File }
   ) => {
     await loadVideoAssets(vid, meta);
-    if (meta?.source_type === "youtube") {
+    if (meta?.source_type === "youtube" || meta?.source_type === "upload") {
       await runAnalysis(vid);
     }
   };
@@ -271,6 +292,7 @@ export default function StudioWorkspacePage() {
     const token = await getFreshToken();
     if (!token || !activeClipId) return;
     setRendering(true);
+    setRenderProgress(0);
     try {
       const res = await apiFetch<{
         job_id: string;
@@ -285,12 +307,39 @@ export default function StudioWorkspacePage() {
       if (res.srt_content) {
         setSrtContent(res.srt_content);
       }
-      setStatusMessage(res.message || `Render job ${res.job_id.slice(0, 8)} status: ${res.status}`);
+
+      const mp4Source = localFile ?? mediaUrl;
+      if (mp4Source) {
+        setStatusMessage("Rendering MP4 clip in your browser (FFmpeg)...");
+        const mp4 = await renderMp4ClipInBrowser({
+          source: mp4Source,
+          startMs: editState.start_ms,
+          endMs: editState.end_ms,
+          aspectRatio: editState.aspect_ratio,
+          onProgress: (pct) => setRenderProgress(pct),
+        });
+        if (renderedMp4Url) {
+          URL.revokeObjectURL(renderedMp4Url);
+        }
+        setRenderedMp4Url(mp4.url);
+        setRenderedMp4Size(mp4.sizeBytes);
+        setStatusMessage(`MP4 clip rendered (${(mp4.sizeBytes / (1024 * 1024)).toFixed(2)} MB). Ready to watch and download!`);
+      } else {
+        setStatusMessage(res.message || `Render job ${res.job_id.slice(0, 8)} status: ${res.status}`);
+      }
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : "Export failed.");
     } finally {
       setRendering(false);
     }
+  };
+
+  const downloadMp4 = () => {
+    if (!renderedMp4Url) return;
+    const a = document.createElement("a");
+    a.href = renderedMp4Url;
+    a.download = `${editState.title.replace(/[^a-z0-9-_]+/gi, "_").toLowerCase() || "clip"}.mp4`;
+    a.click();
   };
 
   const downloadSrt = () => {
@@ -336,10 +385,16 @@ export default function StudioWorkspacePage() {
             <Save className="h-4 w-4" /> Save
           </Button>
           <Button size="sm" onClick={triggerRender} disabled={!activeClipId || rendering}>
-            <Play className="h-4 w-4" /> {rendering ? "Preparing..." : "Render Export"}
+            <Play className="h-4 w-4" />{" "}
+            {rendering ? (renderProgress > 0 ? `Rendering ${renderProgress}%` : "Rendering MP4...") : "Render MP4 Clip"}
           </Button>
+          {renderedMp4Url && (
+            <Button size="sm" variant="secondary" onClick={downloadMp4}>
+              <Download className="h-4 w-4" /> Download MP4
+            </Button>
+          )}
           {srtContent && (
-            <Button size="sm" variant="secondary" onClick={downloadSrt}>
+            <Button size="sm" variant="ghost" onClick={downloadSrt}>
               Download .SRT
             </Button>
           )}
@@ -356,6 +411,19 @@ export default function StudioWorkspacePage() {
                 <h2 className="font-semibold">Video Preview & Timeline</h2>
                 <Badge tone="neutral">{((editState.end_ms - editState.start_ms) / 1000).toFixed(1)}s</Badge>
               </div>
+              {renderedMp4Url ? (
+                <div className="space-y-2 rounded-lg border border-success/40 bg-emerald-500/5 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-success">
+                      Rendered MP4 Clip Ready ({renderedMp4Size ? `${(renderedMp4Size / (1024 * 1024)).toFixed(2)} MB` : "MP4"})
+                    </span>
+                    <Button size="sm" onClick={downloadMp4}>
+                      <Download className="h-4 w-4" /> Download MP4
+                    </Button>
+                  </div>
+                  <video src={renderedMp4Url} controls className="mx-auto max-h-[420px] w-full rounded-lg bg-black" />
+                </div>
+              ) : null}
               {(() => {
                 const ytId = sourceType === "youtube" && sourceUrl ? extractYouTubeVideoId(sourceUrl) : null;
                 if (ytId) {
@@ -368,7 +436,7 @@ export default function StudioWorkspacePage() {
                         ? "mx-auto aspect-square max-h-[380px]"
                         : "aspect-video w-full";
                   return (
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       <div className={`${aspectClass} overflow-hidden rounded-lg border border-border bg-black`}>
                         <iframe
                           key={`${ytId}-${startSec}-${endSec}`}
@@ -381,6 +449,40 @@ export default function StudioWorkspacePage() {
                       </div>
                       <p className="text-center text-[11px] text-fg-muted">
                         Playing clip window {startSec}s – {endSec}s ({editState.aspect_ratio})
+                      </p>
+                      {!localFile && !mediaUrl && (
+                        <div className="rounded-lg border border-border bg-surface-elevated p-3 text-xs">
+                          <p className="font-medium">Want a downloadable .MP4 file?</p>
+                          <p className="mt-1 text-fg-muted">
+                            YouTube does not permit server-side MP4 downloads from links. Attach your own video file (.mp4/.mov/.webm) below and click <strong>Render MP4 Clip</strong> to cut and download the real MP4 clip:
+                          </p>
+                          <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium hover:bg-bg">
+                            <Upload className="h-3.5 w-3.5" /> Attach Local Video File
+                            <input
+                              type="file"
+                              accept=".mp4,.mov,.webm,.mkv,.m4v"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) {
+                                  setLocalFile(f);
+                                  setMediaUrl(URL.createObjectURL(f));
+                                  setStatusMessage(`Attached ${f.name}. Click "Render MP4 Clip" to export MP4.`);
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+                if (mediaUrl) {
+                  return (
+                    <div className="space-y-2">
+                      <video src={mediaUrl} controls className="max-h-[400px] w-full rounded-lg border border-border bg-black" />
+                      <p className="text-center text-[11px] text-fg-muted">
+                        Source Video ({editState.aspect_ratio}) • Click &quot;Render MP4 Clip&quot; to cut {(editState.start_ms / 1000).toFixed(1)}s–{(editState.end_ms / 1000).toFixed(1)}s
                       </p>
                     </div>
                   );
