@@ -35,6 +35,7 @@ export async function renderMp4ClipInBrowser(params: {
   startMs: number;
   endMs: number;
   aspectRatio: "9:16" | "16:9" | "1:1";
+  cropOffsetPct?: number;
   onProgress?: (pct: number) => void;
 }): Promise<{ blob: Blob; url: string; sizeBytes: number }> {
   const { fetchFile } = await import("@ffmpeg/util");
@@ -57,12 +58,13 @@ export async function renderMp4ClipInBrowser(params: {
 
     const startSec = Math.max(0, params.startMs / 1000);
     const durationSec = Math.max(1, (params.endMs - params.startMs) / 1000);
+    const offset = Math.min(1, Math.max(0, (params.cropOffsetPct ?? 50) / 100)).toFixed(3);
 
     let vf = "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2";
     if (params.aspectRatio === "9:16") {
-      vf = "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280";
+      vf = `scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280:(iw-720)*${offset}:(ih-1280)/2`;
     } else if (params.aspectRatio === "1:1") {
-      vf = "scale=720:720:force_original_aspect_ratio=increase,crop=720:720";
+      vf = `scale=720:720:force_original_aspect_ratio=increase,crop=720:720:(iw-720)*${offset}:(ih-720)/2`;
     }
 
     const exitCode = await ffmpeg.exec([

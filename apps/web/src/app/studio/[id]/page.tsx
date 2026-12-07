@@ -63,8 +63,9 @@ export default function StudioWorkspacePage() {
   const [analyzing, setAnalyzing] = useState(false);
   const [rendering, setRendering] = useState(false);
   const [renderProgress, setRenderProgress] = useState<number>(0);
-  const [renderedMp4Url, setRenderedMp4Url] = useState<string | null>(null);
-  const [renderedMp4Size, setRenderedMp4Size] = useState<number | null>(null);
+  const [renderedClips, setRenderedClips] = useState<
+    Array<{ id: string; title: string; url: string; sizeBytes: number; startMs: number; endMs: number; aspectRatio: string }>
+  >([]);
   const [srtContent, setSrtContent] = useState<string | null>(null);
 
   const [editState, setEditState] = useState<ClipEditState>({
@@ -288,18 +289,45 @@ export default function StudioWorkspacePage() {
     }
   };
 
-  const triggerRender = async () => {
+  const triggerRender = async (override?: {
+    id?: string;
+    title: string;
+    start_ms: number;
+    end_ms: number;
+    aspect_ratio: "9:16" | "16:9" | "1:1";
+  }) => {
     const token = await getFreshToken();
-    if (!token || !activeClipId) return;
+    if (!token || !videoId) return;
+    const clipSpec = override ?? editState;
     setRendering(true);
     setRenderProgress(0);
     try {
+      let targetClipId = activeClipId;
+      if (!targetClipId) {
+        const created = await apiFetch<{ id: string }>(`/projects/${projectId}/clips`, {
+          method: "POST",
+          token,
+          body: JSON.stringify({
+            video_id: videoId,
+            title: clipSpec.title,
+            start_ms: clipSpec.start_ms,
+            end_ms: clipSpec.end_ms,
+            aspect_ratio: clipSpec.aspect_ratio,
+            editing_style: editState.editing_style,
+          }),
+        });
+        targetClipId = created.id;
+        setActiveClipId(created.id);
+      } else if (!override) {
+        await saveOrCreateClip();
+      }
+
       const res = await apiFetch<{
         job_id: string;
         status: string;
         srt_content?: string;
         message?: string;
-      }>(`/clips/${activeClipId}/render`, {
+      }>(`/clips/${targetClipId}/render`, {
         method: "POST",
         token,
         body: JSON.stringify({ resolution, codec: "h264", export_preset: exportPreset }),
@@ -310,20 +338,28 @@ export default function StudioWorkspacePage() {
 
       const mp4Source = localFile ?? mediaUrl;
       if (mp4Source) {
-        setStatusMessage("Rendering MP4 clip in your browser (FFmpeg)...");
+        setStatusMessage(`Rendering "${clipSpec.title}" as MP4 in your browser (FFmpeg)...`);
         const mp4 = await renderMp4ClipInBrowser({
           source: mp4Source,
-          startMs: editState.start_ms,
-          endMs: editState.end_ms,
-          aspectRatio: editState.aspect_ratio,
+          startMs: clipSpec.start_ms,
+          endMs: clipSpec.end_ms,
+          aspectRatio: clipSpec.aspect_ratio,
+          cropOffsetPct: editState.manual_x_pct,
           onProgress: (pct) => setRenderProgress(pct),
         });
-        if (renderedMp4Url) {
-          URL.revokeObjectURL(renderedMp4Url);
-        }
-        setRenderedMp4Url(mp4.url);
-        setRenderedMp4Size(mp4.sizeBytes);
-        setStatusMessage(`MP4 clip rendered (${(mp4.sizeBytes / (1024 * 1024)).toFixed(2)} MB). Ready to watch and download!`);
+        setRenderedClips((prev) => [
+          {
+            id: override?.id ?? `edited-${Date.now()}`,
+            title: clipSpec.title,
+            url: mp4.url,
+            sizeBytes: mp4.sizeBytes,
+            startMs: clipSpec.start_ms,
+            endMs: clipSpec.end_ms,
+            aspectRatio: clipSpec.aspect_ratio,
+          },
+          ...prev,
+        ]);
+        setStatusMessage(`MP4 ready: "${clipSpec.title}" (${(mp4.sizeBytes / (1024 * 1024)).toFixed(2)} MB).`);
       } else {
         setStatusMessage(res.message || `Render job ${res.job_id.slice(0, 8)} status: ${res.status}`);
       }
@@ -334,11 +370,10 @@ export default function StudioWorkspacePage() {
     }
   };
 
-  const downloadMp4 = () => {
-    if (!renderedMp4Url) return;
+  const downloadMp4Item = (url: string, clipTitle: string) => {
     const a = document.createElement("a");
-    a.href = renderedMp4Url;
-    a.download = `${editState.title.replace(/[^a-z0-9-_]+/gi, "_").toLowerCase() || "clip"}.mp4`;
+    a.href = url;
+    a.download = `${clipTitle.replace(/[^a-z0-9-_]+/gi, "_").toLowerCase() || "clip"}.mp4`;
     a.click();
   };
 
@@ -384,13 +419,13 @@ export default function StudioWorkspacePage() {
           <Button size="sm" variant="secondary" onClick={saveOrCreateClip} disabled={!videoId}>
             <Save className="h-4 w-4" /> Save
           </Button>
-          <Button size="sm" onClick={triggerRender} disabled={!activeClipId || rendering}>
+          <Button size="sm" onClick={() => triggerRender()} disabled={!videoId || rendering}>
             <Play className="h-4 w-4" />{" "}
-            {rendering ? (renderProgress > 0 ? `Rendering ${renderProgress}%` : "Rendering MP4...") : "Render MP4 Clip"}
+            {rendering ? (renderProgress > 0 ? `Rendering ${renderProgress}%` : "Rendering MP4...") : "Render Edited MP4"}
           </Button>
-          {renderedMp4Url && (
-            <Button size="sm" variant="secondary" onClick={downloadMp4}>
-              <Download className="h-4 w-4" /> Download MP4
+          {renderedClips[0] && (
+            <Button size="sm" variant="secondary" onClick={() => downloadMp4Item(renderedClips[0].url, renderedClips[0].title)}>
+              <Download className="h-4 w-4" /> Download Latest MP4
             </Button>
           )}
           {srtContent && (
@@ -411,17 +446,25 @@ export default function StudioWorkspacePage() {
                 <h2 className="font-semibold">Video Preview & Timeline</h2>
                 <Badge tone="neutral">{((editState.end_ms - editState.start_ms) / 1000).toFixed(1)}s</Badge>
               </div>
-              {renderedMp4Url ? (
-                <div className="space-y-2 rounded-lg border border-success/40 bg-emerald-500/5 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-success">
-                      Rendered MP4 Clip Ready ({renderedMp4Size ? `${(renderedMp4Size / (1024 * 1024)).toFixed(2)} MB` : "MP4"})
-                    </span>
-                    <Button size="sm" onClick={downloadMp4}>
-                      <Download className="h-4 w-4" /> Download MP4
-                    </Button>
-                  </div>
-                  <video src={renderedMp4Url} controls className="mx-auto max-h-[420px] w-full rounded-lg bg-black" />
+              {renderedClips.length > 0 ? (
+                <div className="space-y-3">
+                  {renderedClips.map((rc) => (
+                    <div key={`${rc.id}-${rc.url}`} className="space-y-2 rounded-lg border border-success/40 bg-emerald-500/5 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-semibold text-success">{rc.title}</p>
+                          <p className="text-[11px] text-fg-muted">
+                            {(rc.startMs / 1000).toFixed(1)}s–{(rc.endMs / 1000).toFixed(1)}s • {rc.aspectRatio} •{" "}
+                            {(rc.sizeBytes / (1024 * 1024)).toFixed(2)} MB
+                          </p>
+                        </div>
+                        <Button size="sm" onClick={() => downloadMp4Item(rc.url, rc.title)}>
+                          <Download className="h-4 w-4" /> Download MP4
+                        </Button>
+                      </div>
+                      <video src={rc.url} controls className="mx-auto max-h-[380px] w-full rounded-lg bg-black" />
+                    </div>
+                  ))}
                 </div>
               ) : null}
               {(() => {
@@ -563,26 +606,52 @@ export default function StudioWorkspacePage() {
             ) : (
               <div className="space-y-2">
                 {candidates.map((c) => (
-                  <button
+                  <div
                     key={c.id}
-                    type="button"
-                    onClick={() =>
-                      pushState({
-                        ...editState,
-                        title: c.title,
-                        start_ms: c.start_ms,
-                        end_ms: c.end_ms,
-                        aspect_ratio: c.suggested_aspect_ratio,
-                      })
-                    }
-                    className="w-full rounded-lg border border-border p-3 text-left hover:bg-surface-elevated"
+                    className="rounded-lg border border-border p-3 transition hover:bg-surface-elevated"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium">{c.title}</span>
-                      <Badge tone="success">Score {c.composite_score}/10</Badge>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          pushState({
+                            ...editState,
+                            title: c.title,
+                            start_ms: c.start_ms,
+                            end_ms: c.end_ms,
+                            aspect_ratio: c.suggested_aspect_ratio,
+                          })
+                        }
+                        className="text-left text-sm font-medium hover:text-accent"
+                      >
+                        {c.title}
+                      </button>
+                      <div className="flex items-center gap-2">
+                        <Badge tone="success">Score {c.composite_score}/10</Badge>
+                        {(localFile || mediaUrl) && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={rendering}
+                            onClick={() =>
+                              triggerRender({
+                                id: c.id,
+                                title: c.title,
+                                start_ms: c.start_ms,
+                                end_ms: c.end_ms,
+                                aspect_ratio: c.suggested_aspect_ratio,
+                              })
+                            }
+                          >
+                            <Download className="h-3.5 w-3.5" /> Export MP4
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    <p className="mt-1 text-xs text-fg-muted">{c.reason}</p>
-                  </button>
+                    <p className="mt-1 text-xs text-fg-muted">
+                      {(c.start_ms / 1000).toFixed(1)}s–{(c.end_ms / 1000).toFixed(1)}s • {c.reason}
+                    </p>
+                  </div>
                 ))}
               </div>
             )}
