@@ -66,7 +66,9 @@ export default function BillingPage() {
   }, [router]);
 
   useEffect(() => {
-    loadAll().catch(() => {});
+    loadAll().catch((err) =>
+      setMsg(err instanceof Error ? err.message : "Failed to load billing details")
+    );
   }, [loadAll]);
 
   const startPaystackCheckout = async (payload: Record<string, string>) => {

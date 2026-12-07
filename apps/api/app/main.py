@@ -28,8 +28,11 @@ async def lifespan(_app: FastAPI):
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
 
-    async with AsyncSessionLocal() as session:
-        await ensure_seed_data(session)
+    try:
+        async with AsyncSessionLocal() as session:
+            await ensure_seed_data(session)
+    except Exception:
+        pass
     yield
 
 
@@ -68,6 +71,10 @@ def create_app() -> FastAPI:
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         return response
+
+    @app.get("/")
+    async def root() -> dict:
+        return {"status": "ok", "service": settings.app_name, "version": settings.app_version}
 
     app.include_router(api_router)
     return app
