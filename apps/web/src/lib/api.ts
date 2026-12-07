@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
 
 export async function apiFetch<T>(
   path: string,
@@ -17,13 +17,14 @@ export async function apiFetch<T>(
       cache: "no-store",
     });
   } catch {
-    throw new Error(
-      `Cannot reach backend API at ${API_URL}. Deploy apps/api (or run it locally) and set NEXT_PUBLIC_API_URL in Vercel.`
-    );
+    throw new Error(`Cannot reach API at ${API_URL}. Please check your server or environment configuration.`);
   }
   if (!res.ok) {
     const text = await res.text();
     throw new Error(`API ${res.status}: ${text}`);
+  }
+  if (res.status === 204) {
+    return undefined as T;
   }
   return res.json() as Promise<T>;
 }

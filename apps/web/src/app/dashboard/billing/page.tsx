@@ -66,6 +66,20 @@ export default function BillingPage() {
   }, [router]);
 
   useEffect(() => {
+    const token = getStoredToken();
+    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const ref = params?.get("reference");
+    if (token && ref) {
+      apiFetch(`/payments/verify/${encodeURIComponent(ref)}`, { token })
+        .then(() => {
+          setMsg("Payment verified and credits added.");
+          window.history.replaceState({}, "", "/dashboard/billing");
+          return loadAll();
+        })
+        .catch((err) => setMsg(err instanceof Error ? err.message : "Payment verification failed"));
+      return;
+    }
+
     loadAll().catch((err) =>
       setMsg(err instanceof Error ? err.message : "Failed to load billing details")
     );
