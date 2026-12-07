@@ -9,6 +9,7 @@ import { Badge, Card } from "@/components/ui/card";
 import { VideoImporter } from "@/components/video-importer";
 import { apiFetch } from "@/lib/api";
 import { getFreshToken } from "@/lib/auth";
+import { extractYouTubeVideoId } from "@/lib/youtube";
 
 interface ClipEditState {
   title: string;
@@ -50,10 +51,15 @@ export default function StudioWorkspacePage() {
 
   const [projectTitle, setProjectTitle] = useState("Project Studio");
   const [videoId, setVideoId] = useState<string | null>(null);
+  const [sourceType, setSourceType] = useState<string | null>(null);
+  const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [transcriptId, setTranscriptId] = useState<string | null>(null);
   const [segments, setSegments] = useState<Segment[]>([]);
   const [activeClipId, setActiveClipId] = useState<string | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [rendering, setRendering] = useState(false);
+  const [srtContent, setSrtContent] = useState<string | null>(null);
 
   const [editState, setEditState] = useState<ClipEditState>({
     title: "Untitled Clip",
@@ -97,41 +103,12 @@ export default function StudioWorkspacePage() {
     setEditState(next);
   };
 
-  const loadWorkspace = useCallback(async () => {
-    const token = await getFreshToken();
-    if (!token) {
-      router.push("/login");
-      return;
-    }
-    const proj = await apiFetch<{ title: string }>(`/projects/${projectId}`, { token });
-    setProjectTitle(proj.title);
-    const clips = await apiFetch<Array<{ id: string; video_id: string; title: string; start_ms: number; end_ms: number; aspect_ratio: "9:16" | "16:9" | "1:1"; editing_style: string }>>(
-      `/projects/${projectId}/clips`,
-      { token }
-    );
-    if (clips.length > 0) {
-      const c = clips[0];
-      setActiveClipId(c.id);
-      setVideoId(c.video_id);
-      setEditState((prev) => ({
-        ...prev,
-        title: c.title,
-        start_ms: c.start_ms,
-        end_ms: c.end_ms,
-        aspect_ratio: c.aspect_ratio,
-        editing_style: c.editing_style,
-      }));
-    }
-  }, [projectId, router]);
-
-  useEffect(() => {
-    loadWorkspace().catch(() => {});
-  }, [loadWorkspace]);
-
-  const loadVideoAssets = async (vid: string) => {
+  const loadVideoAssets = useCallback(async (vid: string, meta?: { source_type?: string; source_url?: string }) => {
     const token = await getFreshToken();
     if (!token) return;
     setVideoId(vid);
+    if (meta?.source_type) setSourceType(meta.source_type);
+    if (meta?.source_url) setSourceUrl(meta.source_url);
     const [candList, trData] = await Promise.all([
       apiFetch<Candidate[]>(`/videos/${vid}/candidates`, { token }).catch(() => []),
       apiFetch<{ transcript: { id: string } | null; segments: Segment[] }>(
@@ -142,15 +119,79 @@ export default function StudioWorkspacePage() {
     setCandidates(candList);
     setTranscriptId(trData.transcript?.id ?? null);
     setSegments(trData.segments);
-  };
+    if (candList.length > 0) {
+      const top = candList[0];
+      setEditState((prev) => ({
+        ...prev,
+        title: top.title,
+        start_ms: top.start_ms,
+        end_ms: top.end_ms,
+        aspect_ratio: top.suggested_aspect_ratio,
+      }));
+    }
+  }, []);
 
-  const runAnalysis = async () => {
-    if (!videoId) return;
+  const loadWorkspace = useCallback(async () => {
+    const token = await getFreshToken();
+    if (!token) {
+      router.push("/login");
+      return;
+    }
+    const proj = await apiFetch<{
+      title: string;
+      videos?: Array<{ id: string; source_type: string; source_url: string | null; original_filename: string }>;
+    }>(`/projects/${projectId}`, { token });
+    setProjectTitle(proj.title);
+
+    const latestVideo = proj.videos?.[0];
+    if (latestVideo) {
+      setSourceType(latestVideo.source_type);
+      setSourceUrl(latestVideo.source_url);
+    }
+
+    const clips = await apiFetch<Array<{ id: string; video_id: string; title: string; start_ms: number; end_ms: number; aspect_ratio: "9:16" | "16:9" | "1:1"; editing_style: string }>>(
+      `/projects/${projectId}/clips`,
+      { token }
+    );
+    if (clips.length > 0) {
+      const c = clips[0];
+      setActiveClipId(c.id);
+      await loadVideoAssets(c.video_id);
+      setEditState((prev) => ({
+        ...prev,
+        title: c.title,
+        start_ms: c.start_ms,
+        end_ms: c.end_ms,
+        aspect_ratio: c.aspect_ratio,
+        editing_style: c.editing_style,
+      }));
+    } else if (latestVideo) {
+      await loadVideoAssets(latestVideo.id, {
+        source_type: latestVideo.source_type,
+        source_url: latestVideo.source_url ?? undefined,
+      });
+    }
+  }, [loadVideoAssets, projectId, router]);
+
+  useEffect(() => {
+    loadWorkspace().catch(() => {});
+  }, [loadWorkspace]);
+
+  const runAnalysis = async (targetVideoId?: string) => {
+    const vid = targetVideoId ?? videoId;
+    if (!vid) return;
     const token = await getFreshToken();
     if (!token) return;
-    const res = await apiFetch<{ status: string; credits_reserved: number }>(
-      `/videos/${videoId}/analyze`,
-      {
+    setAnalyzing(true);
+    setStatusMessage("Gemini AI is watching the video and extracting viral clip timestamps...");
+    try {
+      const res = await apiFetch<{
+        status: string;
+        credits_reserved: number;
+        model?: string;
+        candidates_count?: number;
+        auto_clip_id?: string | null;
+      }>(`/videos/${vid}/analyze`, {
         method: "POST",
         token,
         body: JSON.stringify({
@@ -158,10 +199,31 @@ export default function StudioWorkspacePage() {
           editing_style: editState.editing_style,
           target_platform: exportPreset,
         }),
+      });
+      if (res.auto_clip_id) {
+        setActiveClipId(res.auto_clip_id);
       }
-    );
-    setStatusMessage(`Analysis ${res.status} (${res.credits_reserved} credits reserved).`);
-    await loadVideoAssets(videoId);
+      setStatusMessage(
+        res.status === "completed"
+          ? `AI clipping complete via ${res.model ?? "Gemini"} (${res.candidates_count ?? 0} highlight clips ready).`
+          : `Analysis ${res.status} (${res.credits_reserved} credits reserved).`
+      );
+      await loadVideoAssets(vid);
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : "AI video analysis failed.");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleVideoImported = async (
+    vid: string,
+    meta?: { source_type?: string; source_url?: string }
+  ) => {
+    await loadVideoAssets(vid, meta);
+    if (meta?.source_type === "youtube") {
+      await runAnalysis(vid);
+    }
   };
 
   const saveOrCreateClip = async () => {
@@ -208,12 +270,38 @@ export default function StudioWorkspacePage() {
   const triggerRender = async () => {
     const token = await getFreshToken();
     if (!token || !activeClipId) return;
-    const res = await apiFetch<{ job_id: string; status: string }>(`/clips/${activeClipId}/render`, {
-      method: "POST",
-      token,
-      body: JSON.stringify({ resolution, codec: "h264", export_preset: exportPreset }),
-    });
-    setStatusMessage(`Render job ${res.job_id.slice(0, 8)} status: ${res.status}`);
+    setRendering(true);
+    try {
+      const res = await apiFetch<{
+        job_id: string;
+        status: string;
+        srt_content?: string;
+        message?: string;
+      }>(`/clips/${activeClipId}/render`, {
+        method: "POST",
+        token,
+        body: JSON.stringify({ resolution, codec: "h264", export_preset: exportPreset }),
+      });
+      if (res.srt_content) {
+        setSrtContent(res.srt_content);
+      }
+      setStatusMessage(res.message || `Render job ${res.job_id.slice(0, 8)} status: ${res.status}`);
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : "Export failed.");
+    } finally {
+      setRendering(false);
+    }
+  };
+
+  const downloadSrt = () => {
+    if (!srtContent) return;
+    const blob = new Blob([srtContent], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${editState.title.replace(/[^a-z0-9-_]+/gi, "_").toLowerCase() || "clip"}.srt`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleSegmentBlur = async (segId: string, newText: string) => {
@@ -247,30 +335,67 @@ export default function StudioWorkspacePage() {
           <Button size="sm" variant="secondary" onClick={saveOrCreateClip} disabled={!videoId}>
             <Save className="h-4 w-4" /> Save
           </Button>
-          <Button size="sm" onClick={triggerRender} disabled={!activeClipId}>
-            <Play className="h-4 w-4" /> Render Export
+          <Button size="sm" onClick={triggerRender} disabled={!activeClipId || rendering}>
+            <Play className="h-4 w-4" /> {rendering ? "Preparing..." : "Render Export"}
           </Button>
+          {srtContent && (
+            <Button size="sm" variant="secondary" onClick={downloadSrt}>
+              Download .SRT
+            </Button>
+          )}
         </div>
       </header>
 
       <main className="mx-auto grid max-w-7xl gap-6 p-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-7">
           {!videoId ? (
-            <VideoImporter projectId={projectId} onImported={loadVideoAssets} />
+            <VideoImporter projectId={projectId} onImported={handleVideoImported} />
           ) : (
             <Card className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-semibold">Video Preview & Timeline</h2>
                 <Badge tone="neutral">{((editState.end_ms - editState.start_ms) / 1000).toFixed(1)}s</Badge>
               </div>
-              <div className="flex aspect-video items-center justify-center rounded-lg border border-border bg-black/80 text-fg-muted">
-                <div className="text-center">
-                  <VideoIcon className="mx-auto h-10 w-10" />
-                  <p className="mt-2 text-xs">
-                    Preview Frame ({editState.aspect_ratio} | Crop X: {editState.manual_x_pct}%)
-                  </p>
-                </div>
-              </div>
+              {(() => {
+                const ytId = sourceType === "youtube" && sourceUrl ? extractYouTubeVideoId(sourceUrl) : null;
+                if (ytId) {
+                  const startSec = Math.max(0, Math.floor(editState.start_ms / 1000));
+                  const endSec = Math.max(startSec + 1, Math.ceil(editState.end_ms / 1000));
+                  const aspectClass =
+                    editState.aspect_ratio === "9:16"
+                      ? "mx-auto aspect-[9/16] max-h-[420px]"
+                      : editState.aspect_ratio === "1:1"
+                        ? "mx-auto aspect-square max-h-[380px]"
+                        : "aspect-video w-full";
+                  return (
+                    <div className="space-y-2">
+                      <div className={`${aspectClass} overflow-hidden rounded-lg border border-border bg-black`}>
+                        <iframe
+                          key={`${ytId}-${startSec}-${endSec}`}
+                          src={`https://www.youtube.com/embed/${ytId}?start=${startSec}&end=${endSec}&rel=0&modestbranding=1`}
+                          title={editState.title}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          className="h-full w-full"
+                        />
+                      </div>
+                      <p className="text-center text-[11px] text-fg-muted">
+                        Playing clip window {startSec}s – {endSec}s ({editState.aspect_ratio})
+                      </p>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="flex aspect-video items-center justify-center rounded-lg border border-border bg-black/80 text-fg-muted">
+                    <div className="text-center">
+                      <VideoIcon className="mx-auto h-10 w-10" />
+                      <p className="mt-2 text-xs">
+                        Preview Frame ({editState.aspect_ratio} | Crop X: {editState.manual_x_pct}%)
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="start-ms" className="block text-xs text-fg-muted">
@@ -324,8 +449,8 @@ export default function StudioWorkspacePage() {
                   <option value="60s">60s</option>
                   <option value="90s">90s</option>
                 </select>
-                <Button size="sm" variant="secondary" onClick={runAnalysis} disabled={!videoId}>
-                  <Sparkles className="h-4 w-4" /> Analyze Video
+                <Button size="sm" variant="secondary" onClick={() => runAnalysis()} disabled={!videoId || analyzing}>
+                  <Sparkles className="h-4 w-4" /> {analyzing ? "Clipping with AI..." : "Analyze Video"}
                 </Button>
               </div>
             </div>

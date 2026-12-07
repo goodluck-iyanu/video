@@ -14,12 +14,13 @@ export function VideoImporter({
   onImported,
 }: {
   projectId: string;
-  onImported?: (videoId: string) => void;
+  onImported?: (videoId: string, meta?: { source_type?: string; source_url?: string }) => void;
 }) {
   const [rightsAttested, setRightsAttested] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number>(0);
   const [uploading, setUploading] = useState(false);
+  const [importingUrl, setImportingUrl] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -118,10 +119,13 @@ export function VideoImporter({
     if (!token) return;
     setErrorMsg(null);
     setStatusMsg(null);
+    setImportingUrl(true);
     try {
       const res = await apiFetch<{
         accepted: boolean;
         video_id?: string;
+        source_type?: string;
+        source_url?: string;
         category: string;
         reason: string;
       }>(`/projects/${projectId}/import-url`, {
@@ -132,11 +136,18 @@ export function VideoImporter({
       if (!res.accepted) {
         setErrorMsg(res.reason);
       } else {
-        setStatusMsg(`${res.category}: ${res.reason}`);
-        if (res.video_id) onImported?.(res.video_id);
+        setStatusMsg(res.reason);
+        if (res.video_id) {
+          onImported?.(res.video_id, {
+            source_type: res.source_type,
+            source_url: res.source_url ?? urlInput,
+          });
+        }
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "URL import failed");
+    } finally {
+      setImportingUrl(false);
     }
   };
 
@@ -201,19 +212,20 @@ export function VideoImporter({
 
       <form onSubmit={handleUrlImport} className="space-y-2 border-t border-border pt-4">
         <label htmlFor="import-url" className="block text-xs font-medium text-fg-muted">
-          Or Import Authorized Cloud / Direct Media URL (Google Drive, Dropbox, OneDrive, Direct MP4)
+          Paste a Public YouTube Link (or Google Drive / Dropbox / Direct MP4)
         </label>
         <div className="flex gap-2">
           <input
             id="import-url"
             type="url"
+            required
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
-            placeholder="https://drive.google.com/file/d/... or https://cdn.example.com/talk.mp4"
+            placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
             className="flex-1 rounded-lg border border-border bg-bg px-3 py-2 text-sm"
           />
-          <Button type="submit" variant="secondary">
-            <Link2 className="h-4 w-4" /> Check & Import
+          <Button type="submit" variant="secondary" disabled={importingUrl}>
+            <Link2 className="h-4 w-4" /> {importingUrl ? "Importing..." : "Import & Clip"}
           </Button>
         </div>
       </form>

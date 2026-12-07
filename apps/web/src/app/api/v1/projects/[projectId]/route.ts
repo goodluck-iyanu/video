@@ -16,7 +16,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ projectI
 
     if (error) throw new Error(error.message);
     if (!data) return NextResponse.json({ detail: "Project not found" }, { status: 404 });
-    return NextResponse.json(data);
+
+    const { data: videos } = await sb
+      .from("videos")
+      .select("id,source_type,source_url,original_filename,status,created_at")
+      .eq("project_id", projectId)
+      .eq("owner_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(10);
+
+    return NextResponse.json({ ...data, videos: videos ?? [] });
   } catch (err) {
     return errorResponse(err);
   }
@@ -46,7 +55,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ projec
 
     if (error) throw new Error(error.message);
     if (!data) return NextResponse.json({ detail: "Project not found" }, { status: 404 });
-    return NextResponse.json(data);
+
+    const { data: videos } = await sb
+      .from("videos")
+      .select("id,source_type,source_url,original_filename,status,created_at")
+      .eq("project_id", projectId)
+      .eq("owner_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(10);
+
+    return NextResponse.json({ ...data, videos: videos ?? [] });
   } catch (err) {
     return errorResponse(err);
   }
