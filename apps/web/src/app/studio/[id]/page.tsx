@@ -7,6 +7,7 @@ import { ArrowLeft, Download, Play, Redo2, Save, Sparkles, Undo2, Upload, Video 
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { VideoImporter } from "@/components/video-importer";
+import { YouTubeClipPlayer } from "@/components/youtube-clip-player";
 import { apiFetch } from "@/lib/api";
 import { getFreshToken } from "@/lib/auth";
 import { renderMp4ClipInBrowser } from "@/lib/browser-ffmpeg";
@@ -470,37 +471,25 @@ export default function StudioWorkspacePage() {
               {(() => {
                 const ytId = sourceType === "youtube" && sourceUrl ? extractYouTubeVideoId(sourceUrl) : null;
                 if (ytId) {
-                  const startSec = Math.max(0, Math.floor(editState.start_ms / 1000));
-                  const endSec = Math.max(startSec + 1, Math.ceil(editState.end_ms / 1000));
-                  const aspectClass =
-                    editState.aspect_ratio === "9:16"
-                      ? "mx-auto aspect-[9/16] max-h-[420px]"
-                      : editState.aspect_ratio === "1:1"
-                        ? "mx-auto aspect-square max-h-[380px]"
-                        : "aspect-video w-full";
                   return (
                     <div className="space-y-3">
-                      <div className={`${aspectClass} overflow-hidden rounded-lg border border-border bg-black`}>
-                        <iframe
-                          key={`${ytId}-${startSec}-${endSec}`}
-                          src={`https://www.youtube.com/embed/${ytId}?start=${startSec}&end=${endSec}&rel=0&modestbranding=1`}
-                          title={editState.title}
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                          className="h-full w-full"
-                        />
-                      </div>
-                      <p className="text-center text-[11px] text-fg-muted">
-                        Playing clip window {startSec}s – {endSec}s ({editState.aspect_ratio})
-                      </p>
+                      <YouTubeClipPlayer
+                        youtubeId={ytId}
+                        startMs={editState.start_ms}
+                        endMs={editState.end_ms}
+                        aspectRatio={editState.aspect_ratio}
+                        cropOffsetPct={editState.manual_x_pct}
+                        subtitlePreset={editState.subtitle_preset}
+                        segments={segments}
+                      />
                       {!localFile && !mediaUrl && (
                         <div className="rounded-lg border border-border bg-surface-elevated p-3 text-xs">
-                          <p className="font-medium">Want a downloadable .MP4 file?</p>
+                          <p className="font-medium">Editing & previewing directly from YouTube (no file needed)</p>
                           <p className="mt-1 text-fg-muted">
-                            YouTube does not permit server-side MP4 downloads from links. Attach your own video file (.mp4/.mov/.webm) below and click <strong>Render MP4 Clip</strong> to cut and download the real MP4 clip:
+                            You can trim, crop ({editState.aspect_ratio}), edit captions, and save all AI & edited clips right above. For offline <code>.mp4</code> file export (since YouTube does not permit server downloads of YouTube streams), attach your source video file here:
                           </p>
                           <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium hover:bg-bg">
-                            <Upload className="h-3.5 w-3.5" /> Attach Local Video File
+                            <Upload className="h-3.5 w-3.5" /> Attach Video File for .MP4 Export
                             <input
                               type="file"
                               accept=".mp4,.mov,.webm,.mkv,.m4v"
@@ -510,7 +499,7 @@ export default function StudioWorkspacePage() {
                                 if (f) {
                                   setLocalFile(f);
                                   setMediaUrl(URL.createObjectURL(f));
-                                  setStatusMessage(`Attached ${f.name}. Click "Render MP4 Clip" to export MP4.`);
+                                  setStatusMessage(`Attached ${f.name}. Click "Render Edited MP4" or "Export MP4" on any AI clip.`);
                                 }
                               }}
                             />
