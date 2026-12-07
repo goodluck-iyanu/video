@@ -32,6 +32,35 @@ export default function RegisterPage() {
     try {
       const supabase = getSupabaseClient();
       if (supabase) {
+        // If server-side SUPABASE_SERVICE_ROLE_KEY is configured, auto-confirm without sending email
+        const serverReg = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password, display_name: displayName }),
+        });
+        const serverData = (await serverReg.json().catch(() => ({}))) as {
+          mode?: string;
+          error?: string;
+        };
+        if (!serverReg.ok) {
+          throw new Error(serverData.error || "Registration failed");
+        }
+
+        if (serverData.mode === "admin_autoconfirmed") {
+          const { data: loginData, error: loginErr } = await supabase.auth.signInWithPassword({
+            email,
+            password,
+          });
+          if (loginErr || !loginData.session) {
+            throw new Error(loginErr?.message ?? "Signed up, please log in.");
+          }
+          const token = loginData.session.access_token;
+          setStoredSession(token, loginData.user?.email ?? email);
+          await apiFetch("/auth/sync", { method: "POST", token }).catch(() => {});
+          router.push("/dashboard");
+          return;
+        }
+
         const redirectTo =
           typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : undefined;
         const { data, error: sbErr } = await supabase.auth.signUp({
@@ -42,7 +71,14 @@ export default function RegisterPage() {
             emailRedirectTo: redirectTo,
           },
         });
-        if (sbErr) throw new Error(sbErr.message);
+        if (sbErr) {
+          if (sbErr.message.toLowerCase().includes("rate limit")) {
+            throw new Error(
+              "Supabase email rate limit reached. Turn OFF 'Confirm email' in Supabase Dashboard -> Authentication -> Providers -> Email (or add SUPABASE_SERVICE_ROLE_KEY in Vercel) so users can sign in without confirmation emails."
+            );
+          }
+          throw new Error(sbErr.message);
+        }
         if (data.session) {
           const token = data.session.access_token;
           setStoredSession(token, data.user?.email ?? email);

@@ -26,6 +26,11 @@ export default function LoginPage() {
       if (supabase) {
         const { data, error: sbErr } = await supabase.auth.signInWithPassword({ email, password });
         if (sbErr || !data.session) {
+          if (sbErr?.message?.toLowerCase().includes("email not confirmed")) {
+            throw new Error(
+              "This email is not confirmed yet. In Supabase Dashboard -> Authentication -> Users, click Confirm User (and disable 'Confirm email' under Providers -> Email to skip confirmation for new signups)."
+            );
+          }
           throw new Error(sbErr?.message ?? "Supabase login failed");
         }
         const token = data.session.access_token;
