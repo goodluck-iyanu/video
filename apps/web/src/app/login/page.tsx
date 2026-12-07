@@ -30,7 +30,7 @@ export default function LoginPage() {
         }
         const token = data.session.access_token;
         setStoredSession(token, data.user?.email ?? email);
-        await apiFetch("/auth/sync", { method: "POST", token });
+        await apiFetch("/auth/sync", { method: "POST", token }).catch(() => {});
         router.push("/dashboard");
       } else {
         const res = await apiFetch<{ access_token: string; email: string }>("/auth/dev-token", {

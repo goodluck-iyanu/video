@@ -30,7 +30,9 @@ Then open the **Supabase Dashboard -> SQL Editor**, paste the contents of `infra
 
 ## 4. Supabase Auth Settings
 In **Authentication -> URL Configuration**:
-- Site URL: `http://localhost:3000` (and your production domain later).
-- Redirect URLs: `http://localhost:3000/dashboard`, `http://localhost:3000/login`.
+- **Site URL:** `https://video-liard-ten.vercel.app` (your Vercel production URL).
+- **Redirect URLs:**
+  - `https://video-liard-ten.vercel.app/**`
+  - `http://localhost:3000/**`
 
-When `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set, `/login` and `/register` automatically use Supabase Auth (`signInWithPassword` / `signUp` + `/api/v1/auth/sync`), and users receive their initial Free plan & 5 credits on first sync.
+When `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set, `/register` sends `emailRedirectTo: "${origin}/auth/callback"` and `/auth/callback` exchanges the confirmation code, stores the session, and syncs the user via `POST /api/v1/auth/sync`.

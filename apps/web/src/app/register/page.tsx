@@ -32,16 +32,21 @@ export default function RegisterPage() {
     try {
       const supabase = getSupabaseClient();
       if (supabase) {
+        const redirectTo =
+          typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : undefined;
         const { data, error: sbErr } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { display_name: displayName } },
+          options: {
+            data: { display_name: displayName },
+            emailRedirectTo: redirectTo,
+          },
         });
         if (sbErr) throw new Error(sbErr.message);
         if (data.session) {
           const token = data.session.access_token;
           setStoredSession(token, data.user?.email ?? email);
-          await apiFetch("/auth/sync", { method: "POST", token });
+          await apiFetch("/auth/sync", { method: "POST", token }).catch(() => {});
           router.push("/dashboard");
         } else {
           setInfoMsg("Check your email inbox to confirm your Supabase account before logging in.");
